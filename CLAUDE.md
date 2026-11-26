@@ -91,8 +91,12 @@ Pushing a `v*` tag (`vX.Y.Z` or `vX.Y.Z-rc.N`) triggers
 
 ## External design memory (dev vault)
 
-Cross-device architectural memory lives in the **dev** Obsidian vault (synced
-across all devices; typically `~/Projects/dev`). Before non-trivial work, consult
-it — start at `_meta/HOME.md`, then `projects/object0/` and `_shared/`. Record durable
-decisions there as you go so they carry to other devices (Claude Code's local
-durable memory does not sync between machines).
+All design memory for this repo lives in the private GitHub repo **`sayedhfatimi/dev-vault`**: specs, plans, decisions, session logs and the issue tracker. Locally it is cloned at `~/Projects/dev`. In a cloud session, attach it as a second repository next to this one. It is the only durable store; Claude's local memory doesn't reach other devices or cloud sessions.
+
+This repo's folder there is **`projects/object0/`**.
+
+**Before non-trivial work, read `_meta/claude-protocol.md` in the vault and follow it.** It covers pulling, what to read (including the owner's standing rules in `_shared/working-rules.md`), the mandatory end-of-session update, and committing and pushing the vault. If the vault isn't available, say so before starting work.
+
+**Specs and implementation plans live in the vault, never in this repo.** This overrides any skill's default location (e.g. superpowers' `docs/superpowers/specs/`).
+
+Changes to this repo's own `CLAUDE.md` are committed and pushed normally, with no version bump or release.
