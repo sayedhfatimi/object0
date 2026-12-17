@@ -23,7 +23,6 @@
     "tauri": "tauri"
   },
   "dependencies": {
-    "@base-ui/react": "^1.6.0",
     "@fontsource-variable/geist": "^5.2.9",
     "@tanstack/react-virtual": "^3.14.3",
     "@tauri-apps/api": "^2.11.1",
