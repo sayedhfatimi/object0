@@ -44,9 +44,14 @@ export function UnlockScreen({ onForgotPassphrase }: UnlockScreenProps) {
         <CardHeader>
           <div className="mb-4 text-center">
             <img
-              src="/logo.png"
+              src="/brand/object0-mark.svg"
               alt="object0"
-              className="mx-auto mb-3 h-16 w-16"
+              className="mx-auto mb-3 h-16 w-16 dark:hidden"
+            />
+            <img
+              src="/brand/object0-mark.on-dark.svg"
+              alt="object0"
+              className="mx-auto mb-3 hidden h-16 w-16 dark:block"
             />
             <h1 className="font-bold text-3xl text-fg-brand-primary">
               object0
