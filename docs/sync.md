@@ -2,14 +2,14 @@
 
 This page covers object0's two kinds of sync: **object sync**, a one-time comparison and copy between two bucket locations, and **live folder sync**, which keeps a folder on your computer and a bucket location in step for as long as object0 runs.
 
-The **Sync** button in the toolbar asks which one you need. Tick the box to make your answer the button's default. **Choose Sync Type** in the [command palette](keyboard-shortcuts.md#the-command-palette) opens the question again, and ticking the box there sets a new default; there is no way back to being asked every time.
+The **Sync** button in the toolbar asks which one you need. Tick the box to make your answer the button's default; the button is then labelled **Object Sync** or **Live Sync** and opens that one directly. **Choose Sync Type** in the [command palette](keyboard-shortcuts.md#the-command-palette) opens the question again, and ticking the box there sets a new default; there is no way back to being asked every time.
 
 ## Object sync
 
 Object sync compares the folder you are in with a destination you choose, shows what would change, and copies once when you run it. It doesn't keep watching afterwards.
 
 1. Open a bucket and the folder to sync from.
-2. Choose **Sync**, then the object sync option.
+2. Choose **Sync**, then the object sync option (or **Object Sync**, if that is your default).
 3. Pick the destination profile (any provider), bucket and, optionally, a destination prefix in it.
 4. Pick a behaviour (below). **Additive** is selected by default.
 5. **Preview Changes** shows how many files would be added, updated and deleted. You must preview before you can run.

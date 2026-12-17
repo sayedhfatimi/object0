@@ -5,7 +5,7 @@ This page covers finding your way around a bucket, and everything that moves fil
 ## Around the window
 
 - **The sidebar** lists **Profiles** (your saved connections; select one to make it active), the active profile's **Buckets**, and **Favorites** once you have pinned a bucket. Collapse it to a strip of icons with its toggle or `Ctrl+B`. Its footer shows how many profiles and buckets there are, and the **Lock** action.
-- **The top bar** shows where you are, as a path you can click back up, and buttons for the theme, share history, jobs, live folder sync, keyboard shortcuts and settings.
+- **The top bar** shows where you are, as a path you can click back up, and the System, Light and Dark mode buttons, and buttons for share history, jobs, live folder sync, keyboard shortcuts and settings.
 - **The toolbar** above the file list holds the actions for the current bucket: upload, new folder, download, sync, delete, a **More** menu, search, refresh, and the table or grid view.
 - **The status bar** at the bottom shows the active profile and bucket, how many items are listed and selected and their size, running jobs, live sync activity, and update notices.
 
@@ -19,7 +19,7 @@ Pin a bucket with its star to keep it under **Favorites**; select the star again
 
 S3 has no real folders: a "folder" is a shared prefix in object keys, such as `photos/2026/`. object0 shows prefixes as folders and lists one level at a time.
 
-- Open a folder by double-clicking it or selecting its name; go back up with the path in the top bar, or, in the table view, `Backspace` to return to the folder you came from.
+- Open a folder by double-clicking it. In the table view you can also select its name; in the grid view, a single click selects the tile, and the open button in its corner opens it. Go back up with the path in the top bar, or, in the table view, `Backspace` to return to the folder you came from.
 - The **table** view shows name, size and modified date; select a column heading to sort the files by it (folders stay first). The **grid** view shows the same items as tiles. Table or grid is one choice for the whole app: the toolbar buttons, **Default View** in [Settings](settings.md) and the command palette all change it, for every tab at once.
 - object0 loads one page of items at a time: 100 by default, or 25, 50 or 250 (**Page Size** in [Settings](settings.md)). When there are more, **Load More** at the bottom shows the next page in place of the current one. On a page that holds only folders, **Load More** does nothing.
 
@@ -86,7 +86,7 @@ Deleted objects are gone unless the bucket has versioning turned on at the provi
 
 ## Copying and moving between buckets
 
-**Copy to Bucket** and **Move to Bucket**, in an item's menu, open the transfer dialog for that item. **Transfer**, in the **More** menu, and **Transfer Selected**, in the [command palette](keyboard-shortcuts.md#the-command-palette), open it for the whole selection, as a copy. The dialog's mode can't be changed once it is open, so there is no way to move several items at once in this version; move them one at a time.
+**Copy to Bucket** and **Move to Bucket**, in an item's menu, open the transfer dialog for that item. **Transfer**, in the **More** menu, and **Transfer Selected**, in the [command palette](keyboard-shortcuts.md#the-command-palette), open it for the whole selection, as a copy. The dialog has a **Mode** menu, but it keeps the mode the dialog opened with, so there is no way to move several items at once in this version; move them one at a time.
 
 Choose:
 

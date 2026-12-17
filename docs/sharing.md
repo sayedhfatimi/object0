@@ -8,7 +8,7 @@ A share link is a presigned URL for one file. Anyone with the link can download 
 
 1. Select a single file and choose **Share** (in its right-click menu, the **More** menu, or the [command palette](keyboard-shortcuts.md#the-command-palette)). Folders can't be shared.
 2. Choose how long the link lasts: a preset of **1 hour**, **6 hours**, **24 hours** or **7 days**, or a custom number of minutes, hours or days.
-3. Generate it. The link is copied to the clipboard straight away, and the dialog shows it with how long it has left, a copy button, and a QR code for opening it on a phone.
+3. Select **Generate Link**. The link is copied to the clipboard straight away, and the dialog shows it with how long it has left, a copy button, and **Show QR Code**, which shows a QR code for opening it on a phone.
 
 ## The 7-day limit
 
@@ -20,7 +20,7 @@ The link downloads the file as the provider stores it. object0 doesn't set a con
 
 ## Share history
 
-**Share History**, in the top bar, lists the links you have made, for every profile, with buttons to copy a link again or remove one, filters for active and expired links, and buttons to clear the expired ones or all of them. Expired links are removed each time you open it; one that expires while it is open stays listed, marked expired, until you clear it.
+**Share History**, in the top bar, lists the links you have made, for every profile, with buttons to copy a link again while it is active, or remove one, filters for active and expired links, and buttons to clear the expired ones or all of them. Expired links are removed each time you open it; one that expires while it is open stays listed, marked expired, until you clear it.
 
 The history only records links while **Persist Share History** is on in [Settings](settings.md). It is **off by default**, and while it is off nothing is recorded and the history stays empty. When it is on, the history keeps the 50 most recent links on this computer, between launches. Turning it off clears the history.
 

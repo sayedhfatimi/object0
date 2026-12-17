@@ -172,7 +172,7 @@ bun run build:app
 │  │              │     │                  │   │
 │  │ • Vault      │     │ • Zustand stores │   │
 │  │ • S3 ops     │     │ • UI components  │   │
-│  │ • Job queue  │     │ • Tailwind/shadcn│   │
+│  │ • Job queue  │     │ • Untitled UI    │   │
 │  │ • Sync logic │     │                  │   │
 │  └──────────────┘     └──────────────────┘   │
 └──────────────────────────────────────────────┘
