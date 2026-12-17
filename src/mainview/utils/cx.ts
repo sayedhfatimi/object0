@@ -1,3 +1,4 @@
+// Vendored from Untitled UI React (MIT); see components/base/LICENSE.
 import { extendTailwindMerge } from "tailwind-merge";
 
 const twMerge = extendTailwindMerge({
