@@ -65,7 +65,7 @@ export function SidebarFavorites({
                       className={`block truncate text-[11px] ${
                         isActive
                           ? "text-sidebar-accent-foreground"
-                          : "text-sidebar-foreground/85"
+                          : "text-sidebar-foreground/85 group-hover/menu-button:text-sidebar-accent-foreground"
                       }`}
                     >
                       {profile.name}
@@ -76,7 +76,9 @@ export function SidebarFavorites({
               <SidebarGroupAction
                 title="Unpin bucket"
                 className={`group/fav-star top-1/2 right-3 -translate-y-1/2 ${
-                  isActive ? "text-sidebar-accent-foreground" : "text-warning"
+                  isActive
+                    ? "text-sidebar-accent-foreground"
+                    : "text-warning peer-hover/menu-button:text-sidebar-accent-foreground"
                 }`}
                 onClick={(e) => {
                   e.stopPropagation();
