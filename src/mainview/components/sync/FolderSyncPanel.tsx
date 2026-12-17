@@ -187,7 +187,7 @@ export function FolderSyncPanel() {
                 <Button
                   variant="ghost"
                   size="xs"
-                  className="h-5 min-h-5 gap-1 px-1.5 text-[10px] text-warning/70 hover:text-warning"
+                  className="h-5 min-h-5 gap-1 px-1.5 text-[10px] text-warning"
                   onClick={() => clearConflicts()}
                   title="Clear conflict notifications"
                 >
@@ -266,14 +266,14 @@ export function FolderSyncPanel() {
           {!loading && recentConflicts.length > 0 && (
             <div className="border-border border-b bg-warning/5 px-2.5 py-2">
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1 text-[10px] text-warning/80">
+                <div className="flex items-center gap-1 text-[10px] text-warning">
                   <IconTriangleExclamation className="size-[9px]" />
                   Recent conflicts
                 </div>
                 <Button
                   variant="ghost"
                   size="xs"
-                  className="h-5 min-h-5 px-1.5 text-[10px] text-warning/70 hover:text-warning"
+                  className="h-5 min-h-5 px-1.5 text-[10px] text-warning"
                   onClick={() => clearConflicts()}
                 >
                   Clear
@@ -291,7 +291,7 @@ export function FolderSyncPanel() {
                       className="truncate text-[10px] text-foreground/65"
                       title={`${ruleName}: ${conflict.relativePath}`}
                     >
-                      <IconFolderOpen className="mr-1 inline size-[8px] text-warning/70" />
+                      <IconFolderOpen className="mr-1 inline size-[8px] text-warning" />
                       {ruleName}
                       <span className="mx-1 text-foreground/30">·</span>
                       {conflict.relativePath}

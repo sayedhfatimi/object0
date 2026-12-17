@@ -153,10 +153,7 @@ export function ShareHistory() {
               {filtered.map((entry) => {
                 const isExpired = new Date(entry.expiresAt) <= now;
                 return (
-                  <TableRow
-                    key={entry.id}
-                    className={`group align-top ${isExpired ? "opacity-50" : ""}`}
-                  >
+                  <TableRow key={entry.id} className="group align-top">
                     <TableCell className="w-5 pt-3 pr-0 pl-4">
                       {isExpired ? (
                         <IconLinkSlash className="size-3.5 text-warning" />
@@ -167,7 +164,11 @@ export function ShareHistory() {
 
                     <TableCell className="min-w-0 px-3 py-3">
                       <div className="flex items-center gap-2">
-                        <span className="truncate font-medium text-xs">
+                        {/* An expired share dims its name and details; the
+                            amber icon and badge stay at full strength. */}
+                        <span
+                          className={`truncate font-medium text-xs ${isExpired ? "opacity-50" : ""}`}
+                        >
                           {getFileName(entry.key)}
                         </span>
                         <span
@@ -180,10 +181,14 @@ export function ShareHistory() {
                           {formatExpiry(entry.expiresAt)}
                         </span>
                       </div>
-                      <div className="mt-0.5 truncate text-[10px] text-foreground/40">
+                      <div
+                        className={`mt-0.5 truncate text-[10px] text-foreground/40 ${isExpired ? "opacity-50" : ""}`}
+                      >
                         {entry.bucket}/{entry.key}
                       </div>
-                      <div className="mt-0.5 text-[10px] text-foreground/40">
+                      <div
+                        className={`mt-0.5 text-[10px] text-foreground/40 ${isExpired ? "opacity-50" : ""}`}
+                      >
                         Shared {formatRelativeDate(entry.createdAt)}
                       </div>
                     </TableCell>
