@@ -44,10 +44,16 @@ function migrateTheme(old: unknown): Theme {
 }
 
 /**
- * Keys v1.5.0 leaves behind: it writes object0-ui on every launch (the
- * platform lookup) and object0-tabs once a bucket is opened.
+ * Keys earlier versions leave behind: v1.5.0 writes object0-ui on every
+ * launch (the platform lookup); v1.2.0 to v1.5.0 write object0-share-history
+ * on every launch (clearing it while history isn't persisted); any version
+ * writes object0-tabs once a bucket is opened.
  */
-export const UPGRADE_SIGNAL_KEYS = ["object0-ui", "object0-tabs"] as const;
+export const UPGRADE_SIGNAL_KEYS = [
+  "object0-ui",
+  "object0-share-history",
+  "object0-tabs",
+] as const;
 
 /**
  * The mode when no theme is saved. A v1.5.0 user who never changed the

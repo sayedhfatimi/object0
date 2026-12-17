@@ -31,10 +31,11 @@ describe("useThemeStore", () => {
 
   // Owner, 2026-12-17: a v1.5.0 user who never changed the theme saved no
   // theme key (zustand writes only on a change) and saw dark; they stay
-  // dark. v1.5.0 writes object0-ui on every launch and object0-tabs once a
-  // bucket is opened, so either marks an upgrade.
+  // dark. v1.5.0 writes object0-ui, v1.2 to v1.5 object0-share-history, on
+  // every launch, and any version object0-tabs once a bucket opens; any of
+  // them marks an upgrade.
   it("starts an upgrader with no saved theme on Dark", async () => {
-    for (const key of ["object0-ui", "object0-tabs"]) {
+    for (const key of ["object0-ui", "object0-share-history", "object0-tabs"]) {
       const store = await loadStore(undefined, {
         [key]: JSON.stringify({ state: {}, version: 0 }),
       });
@@ -47,12 +48,14 @@ describe("useThemeStore", () => {
     // this launch doesn't turn the next launch into an "upgrade".
     await loadStore();
     const fresh = JSON.parse(localStorage.getItem(KEY) ?? "null");
+    expect(fresh?.state?.theme).toBe("system");
     const next = await loadStore(fresh, { "object0-ui": "{}" });
     expect(next.getState().theme).toBe("system");
 
     // Upgrader: Dark is saved.
     await loadStore(undefined, { "object0-ui": "{}" });
     const upgraded = JSON.parse(localStorage.getItem(KEY) ?? "null");
+    expect(upgraded?.state?.theme).toBe("dark");
     expect((await loadStore(upgraded)).getState().theme).toBe("dark");
   });
 
