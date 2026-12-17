@@ -256,6 +256,7 @@ export function Sidebar() {
             className="text-foreground/40 hover:text-destructive"
             onClick={lock}
             title="Lock Vault"
+            aria-label="Lock Vault"
           >
             <IconLock className="size-4" />
             <span className="text-[11px] group-data-[collapsible=icon]:hidden">

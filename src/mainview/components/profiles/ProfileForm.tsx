@@ -220,12 +220,12 @@ export function ProfileForm({ open, onClose, editProfile }: ProfileFormProps) {
 
           {/* Provider */}
           <div className="space-y-1.5">
-            <Label htmlFor="pf-provider" className="text-xs">
+            <Label id="pf-provider-label" className="text-xs">
               Provider
             </Label>
             <Select
               id="pf-provider"
-              aria-label="Provider"
+              aria-labelledby="pf-provider-label"
               value={provider}
               onValueChange={(v) => handleProviderChange(v as Provider)}
               className="w-full"

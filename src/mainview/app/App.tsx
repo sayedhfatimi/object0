@@ -94,7 +94,7 @@ export default function App() {
   const setSettingsOpen = useUIStore((s) => s.setSettingsOpen);
   const settingsOpen = useUIStore((s) => s.settingsOpen);
 
-  // NOTE: "ctrl+b" is intentionally absent — SidebarProvider (sidebar.tsx)
+  // NOTE: "ctrl+b" is intentionally absent — SidebarProvider (components/app/Sidebar.tsx)
   // already registers its own Ctrl/Cmd+B listener. Adding a second handler
   // here would fire toggleSidebar twice, resulting in a net no-change.
   const shortcuts = useMemo(

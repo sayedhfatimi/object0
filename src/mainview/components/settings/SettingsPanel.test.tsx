@@ -63,6 +63,14 @@ describe("SettingsPanel", () => {
     });
   });
 
+  it("opens with focus on Close, as before", async () => {
+    await render(<SettingsPanel />);
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 60));
+    });
+    expect(document.activeElement?.getAttribute("title")).toBe("Close");
+  });
+
   it("closes on Escape", async () => {
     await render(<SettingsPanel />);
     await act(async () => {
