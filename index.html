@@ -25,7 +25,7 @@
             const t = state?.theme;
             if (t === "light" || t === "dark") {
               isDark = t === "dark";
-            } else if (state && t !== "system" && !(saved.version >= 3)) {
+            } else if (state && t !== "system" && typeof saved.version === "number" && saved.version < 3) {
               // Before v3 (daisyUI names, v1, v2) the store's migrate reads
               // "light-nord" as light and anything else as dark; from v3 an
               // unknown name keeps System, as its merge does.

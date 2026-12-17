@@ -184,7 +184,7 @@ export function StatusBar() {
               <>
                 <Progress
                   value={aggregatePercent}
-                  className="h-1.5 w-20"
+                  className="h-1 w-20"
                   aria-label="Overall job progress"
                 />
                 <span className="tabular-nums">{aggregatePercent}%</span>

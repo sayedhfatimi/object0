@@ -50,6 +50,6 @@ export function ConfirmDialog({
           </Button>
         </>
       }
-    ></ModalDialog>
+    />
   );
 }

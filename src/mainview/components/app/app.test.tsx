@@ -89,6 +89,23 @@ describe("Button", () => {
     expect(disabled.getAttribute("title")).toBe("Select object(s) to delete");
   });
 
+  it("follows a changing title", async () => {
+    const { container, rerender } = await render(
+      <Button size="icon-sm" title="Pin">
+        P
+      </Button>,
+    );
+    const button = container.querySelector("button") as HTMLButtonElement;
+    await rerender(
+      <Button size="icon-sm" title="Unpin">
+        P
+      </Button>,
+    );
+    expect(button.getAttribute("title")).toBe("Unpin");
+    await rerender(<Button size="icon-sm">P</Button>);
+    expect(button.hasAttribute("title")).toBe(false);
+  });
+
   it("leaves Escape to the dialog while a titled button is hovered", async () => {
     const onClose = vi.fn();
     await render(
