@@ -36,6 +36,29 @@ jobs:
             exit 1
           fi
 
+      # getReleaseByTag only finds published releases.
+      - name: Check the tag has a published release
+        uses: actions/github-script@v8
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+        with:
+          github-token: ${{ secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
+          script: |
+            const tag = process.env.RELEASE_TAG;
+            try {
+              await github.rest.repos.getReleaseByTag({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                tag,
+              });
+            } catch (error) {
+              if (error.status !== 404) throw error;
+              throw new Error(
+                `${tag} has no published release (a failed release run leaves a draft). ` +
+                  'Re-run the Release workflow for it instead.',
+              );
+            }
+
   publish-tauri:
     needs: check-tag
     strategy:
@@ -144,21 +167,11 @@ jobs:
         with:
           github-token: ${{ secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
           script: |
-            const tag = process.env.RELEASE_TAG;
-            let data;
-            try {
-              ({ data } = await github.rest.repos.getReleaseByTag({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                tag,
-              }));
-            } catch (error) {
-              if (error.status !== 404) throw error;
-              throw new Error(
-                `${tag} has no published release (a failed release run leaves a draft). ` +
-                  'Re-run the Release workflow for it instead.',
-              );
-            }
+            const { data } = await github.rest.repos.getReleaseByTag({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              tag: process.env.RELEASE_TAG,
+            });
             core.setOutput('release_id', String(data.id));
 
       - name: Note that the macOS update archives are left as they are
@@ -257,21 +270,11 @@ jobs:
         with:
           github-token: ${{ secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
           script: |
-            const tag = process.env.RELEASE_TAG;
-            let data;
-            try {
-              ({ data } = await github.rest.repos.getReleaseByTag({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                tag,
-              }));
-            } catch (error) {
-              if (error.status !== 404) throw error;
-              throw new Error(
-                `${tag} has no published release (a failed release run leaves a draft). ` +
-                  'Re-run the Release workflow for it instead.',
-              );
-            }
+            const { data } = await github.rest.repos.getReleaseByTag({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              tag: process.env.RELEASE_TAG,
+            });
             core.setOutput('release_id', String(data.id));
 
       - name: Build and upload standalone binaries
@@ -288,8 +291,11 @@ jobs:
           assetNamePattern: "object0_[version]_${{ matrix.asset_os }}_${{ matrix.asset_arch }}_standalone[ext]"
           includeUpdaterJson: false
 
+  # Runs even if a later rebuild job fails: an earlier one may already have
+  # rewritten latest.json.
   check-feed:
-    needs: publish-standalone-binaries
+    needs: [check-tag, publish-tauri, publish-standalone-binaries]
+    if: ${{ !cancelled() && needs.check-tag.result == 'success' }}
     runs-on: ubuntu-latest
 
     steps:

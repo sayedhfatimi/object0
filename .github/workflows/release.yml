@@ -154,6 +154,29 @@ jobs:
             upload_updater: false
 
     steps:
+      # "Re-run this job" reuses the release job's old release_id and skips
+      # its refusal, so check here too: rebuilding a published release would
+      # replace a macOS archive while the public feed keeps its old signature.
+      - name: Refuse a published release
+        uses: actions/github-script@v8
+        env:
+          RELEASE_ID: ${{ needs.release.outputs.release_id }}
+        with:
+          github-token: ${{ secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
+          script: |
+            const { data: release } = await github.rest.repos.getRelease({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              release_id: Number(process.env.RELEASE_ID),
+            });
+            if (!release.draft) {
+              throw new Error(
+                `${release.tag_name} is already published, so this job won't rebuild it. ` +
+                  'To repair a published release, run the "Rebuild Tauri Bundles" ' +
+                  `workflow (.github/workflows/tauri-publish.yml) for ${release.tag_name}.`,
+              );
+            }
+
       - name: Checkout
         uses: actions/checkout@v5
 
@@ -233,6 +256,29 @@ jobs:
             asset_arch: x64
 
     steps:
+      # "Re-run this job" reuses the release job's old release_id and skips
+      # its refusal, so check here too: rebuilding a published release would
+      # replace a macOS archive while the public feed keeps its old signature.
+      - name: Refuse a published release
+        uses: actions/github-script@v8
+        env:
+          RELEASE_ID: ${{ needs.release.outputs.release_id }}
+        with:
+          github-token: ${{ secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
+          script: |
+            const { data: release } = await github.rest.repos.getRelease({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              release_id: Number(process.env.RELEASE_ID),
+            });
+            if (!release.draft) {
+              throw new Error(
+                `${release.tag_name} is already published, so this job won't rebuild it. ` +
+                  'To repair a published release, run the "Rebuild Tauri Bundles" ' +
+                  `workflow (.github/workflows/tauri-publish.yml) for ${release.tag_name}.`,
+              );
+            }
+
       - name: Checkout
         uses: actions/checkout@v5
 

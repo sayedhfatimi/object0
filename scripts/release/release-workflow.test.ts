@@ -10,9 +10,13 @@ const workflow = readFileSync(
   "utf8",
 );
 
-function stepScript(stepName: string): string {
+function stepScript(stepName: string, job?: string): string {
   const lines = workflow.split("\n");
-  const step = lines.findIndex((line) => line.trim() === `- name: ${stepName}`);
+  const jobStart = job ? lines.indexOf(`  ${job}:`) : 0;
+  if (jobStart === -1) throw new Error(`No job ${job}`);
+  const step = lines.findIndex(
+    (line, i) => i > jobStart && line.trim() === `- name: ${stepName}`,
+  );
   if (step === -1) throw new Error(`No step named ${stepName}`);
   const scriptLine = lines.findIndex(
     (line, i) => i > step && line.trim() === "script: |",
@@ -186,9 +190,85 @@ describe("tauri-publish.yml checkouts", () => {
     );
   });
 
+  it("rejects a tag with only a draft once, up front", () => {
+    expect(jobBlock("check-tag")).toContain("getReleaseByTag");
+    expect(jobBlock("check-tag")).toContain("has no published release");
+    for (const job of ["publish-tauri", "publish-standalone-binaries"]) {
+      expect(jobBlock(job)).not.toContain("has no published release");
+    }
+  });
+
+  it("checks the feed even when a later rebuild job fails", () => {
+    const block = jobBlock("check-feed");
+    expect(block).toMatch(
+      /\n {4}needs: \[check-tag, publish-tauri, publish-standalone-binaries\]\n/,
+    );
+    expect(block).toMatch(
+      /\n {4}if: \$\{\{ !cancelled\(\) && needs\.check-tag\.result == 'success' \}\}\n/,
+    );
+  });
+
   it("fetches no other code", () => {
     expect(rebuild).not.toMatch(
       /git clone|gh repo clone|git fetch|git checkout/,
     );
   });
+});
+
+// "Re-run this job" on one build job reuses the release job's old
+// release_id and skips its refusal, so each build job checks for itself.
+describe("release.yml build jobs refuse a published release", () => {
+  async function runGuard(job: string, draft: boolean) {
+    const github = {
+      rest: {
+        repos: {
+          getRelease: vi.fn(async () => ({
+            data: { id: 42, tag_name: "v2.0.0", draft },
+          })),
+        },
+      },
+    };
+    const context = { repo: { owner: "sayedhfatimi", repo: "object0" } };
+    const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
+    const script = new AsyncFunction(
+      "github",
+      "context",
+      "core",
+      "process",
+      stepScript("Refuse a published release", job),
+    );
+    const run = script(
+      github,
+      context,
+      { setFailed: vi.fn() },
+      { env: { RELEASE_ID: "42" } },
+    );
+    return { run, github };
+  }
+
+  for (const job of ["publish-tauri", "publish-standalone-binaries"]) {
+    it(`${job} checks the release first`, () => {
+      const lines = workflow.split("\n");
+      const start = lines.indexOf(`  ${job}:`);
+      const firstStep = lines
+        .slice(start)
+        .find((line) => line.trim().startsWith("- name:"));
+      expect(firstStep?.trim()).toBe("- name: Refuse a published release");
+    });
+
+    it(`${job} builds for a draft`, async () => {
+      const { run, github } = await runGuard(job, true);
+      await run;
+      expect(github.rest.repos.getRelease).toHaveBeenCalledWith(
+        expect.objectContaining({ release_id: 42 }),
+      );
+    });
+
+    it(`${job} refuses a published release`, async () => {
+      const { run } = await runGuard(job, false);
+      await expect(run).rejects.toThrow(
+        /already published.*tauri-publish\.yml/s,
+      );
+    });
+  }
 });
