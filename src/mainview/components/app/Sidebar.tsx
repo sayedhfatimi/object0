@@ -150,7 +150,7 @@ export function Sidebar({
         <Modal
           className={({ isEntering, isExiting }) =>
             cn(
-              "h-full w-[18rem] border-r border-sidebar-border bg-sidebar text-sidebar-foreground shadow-2xl outline-none",
+              "relative h-full w-[18rem] border-r border-sidebar-border bg-sidebar text-sidebar-foreground shadow-2xl outline-none",
               isEntering &&
                 "animate-[fd-drawer-left-in_240ms_cubic-bezier(0.16,1,0.3,1)_both]",
               isExiting && "animate-[fd-drawer-left-out_180ms_ease-in_both]",
@@ -323,7 +323,7 @@ export function SidebarMenuButton({
   onClick?: MouseEventHandler<HTMLButtonElement>;
   title?: string;
 }) {
-  const { state } = useSidebar();
+  const { state, isMobile } = useSidebar();
   const button = (
     <AriaButton
       data-active={isActive || undefined}
@@ -343,7 +343,7 @@ export function SidebarMenuButton({
     <Tooltip
       title={hint}
       placement="right"
-      isDisabled={tooltip !== undefined && state !== "collapsed"}
+      isDisabled={tooltip !== undefined && (state !== "collapsed" || isMobile)}
     >
       {button}
     </Tooltip>
@@ -376,7 +376,7 @@ export function SidebarRail({ className }: { className?: string }) {
       onClick={toggleSidebar}
       title="Toggle Sidebar"
       className={cn(
-        "absolute inset-y-0 -right-2 z-20 flex w-4 cursor-w-resize transition-all ease-linear after:absolute after:inset-y-0 after:left-1/2 after:w-[2px] hover:after:bg-sidebar-border group-data-[state=collapsed]:cursor-e-resize",
+        "absolute inset-y-0 -right-2 z-20 hidden w-4 cursor-w-resize sm:flex transition-all ease-linear after:absolute after:inset-y-0 after:left-1/2 after:w-[2px] hover:after:bg-sidebar-border group-data-[state=collapsed]:cursor-e-resize",
         className,
       )}
     />
