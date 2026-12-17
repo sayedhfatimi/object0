@@ -74,26 +74,49 @@ const valeon = (dark: boolean) => ({
 });
 
 describe("index.html start-up script", () => {
-  it("is dark Valeon with nothing saved, as v1.5.0 defaults to dark", () => {
-    expect(run({})).toEqual(valeon(true));
+  it("follows the OS with nothing saved, as the store starts on System", () => {
+    expect(run({}, true)).toEqual(valeon(true));
+    expect(run({}, false)).toEqual(valeon(false));
   });
 
-  it("reads a v1.5.0 (v1) choice", () => {
-    expect(run({ [THEME_STORE_KEY]: store({ theme: "light" }, 1) })).toEqual(
-      valeon(false),
-    );
-    expect(run({ [THEME_STORE_KEY]: store({ theme: "dark" }, 1) })).toEqual(
-      valeon(true),
-    );
+  it("follows the OS for a saved System choice", () => {
+    const saved = {
+      [THEME_STORE_KEY]: store({ theme: "system", colorTheme: "valeon" }, 3),
+    };
+    expect(run(saved, true)).toEqual(valeon(true));
+    expect(run(saved, false)).toEqual(valeon(false));
+  });
+
+  it("reads a v1.5.0 (v1) choice whatever the OS prefers", () => {
+    for (const prefersDark of [true, false]) {
+      expect(
+        run({ [THEME_STORE_KEY]: store({ theme: "light" }, 1) }, prefersDark),
+      ).toEqual(valeon(false));
+      expect(
+        run({ [THEME_STORE_KEY]: store({ theme: "dark" }, 1) }, prefersDark),
+      ).toEqual(valeon(true));
+    }
+  });
+
+  it("reads an unknown pre-v3 name as dark, as the store's migrate does", () => {
+    expect(
+      run({ [THEME_STORE_KEY]: store({ theme: "cupcake" }, 0) }, false),
+    ).toEqual(valeon(true));
+  });
+
+  it("follows the OS for an unknown v3 name, as the store's merge does", () => {
+    expect(
+      run({ [THEME_STORE_KEY]: store({ theme: "cupcake" }, 3) }, false),
+    ).toEqual(valeon(false));
   });
 
   it("reads the legacy daisyUI names as the store's migrate does", () => {
     expect(
-      run({ [THEME_STORE_KEY]: store({ theme: "light-nord" }, 0) }),
+      run({ [THEME_STORE_KEY]: store({ theme: "light-nord" }, 0) }, true),
     ).toEqual(valeon(false));
-    expect(run({ [THEME_STORE_KEY]: store({ theme: "dark-dim" }, 0) })).toEqual(
-      valeon(true),
-    );
+    expect(
+      run({ [THEME_STORE_KEY]: store({ theme: "dark-dim" }, 0) }, false),
+    ).toEqual(valeon(true));
   });
 
   it("paints Valeon's window backgrounds", () => {
