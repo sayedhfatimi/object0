@@ -22,18 +22,28 @@ jobs:
       max-parallel: 1
       matrix:
         include:
+          # Never let tauri-action write macOS keys into latest.json: it would
+          # add darwin-<arch> and darwin-<arch>-app, which v1.5.0's bare macOS
+          # binaries also look up. Only release.yml's publish-feed adds the
+          # macOS entries, as darwin-<arch>-bundle; a rebuild leaves them as
+          # they are.
           - platform: macos-latest
             args: --target aarch64-apple-darwin --bundles dmg
             asset_os: macos
             asset_arch: arm64
             asset_kind: installer
-            upload_updater: true
+            upload_updater: false
+          # Never let tauri-action write macOS keys into latest.json: it would
+          # add darwin-<arch> and darwin-<arch>-app, which v1.5.0's bare macOS
+          # binaries also look up. Only release.yml's publish-feed adds the
+          # macOS entries, as darwin-<arch>-bundle; a rebuild leaves them as
+          # they are.
           - platform: macos-latest
             args: --target x86_64-apple-darwin --bundles dmg
             asset_os: macos
             asset_arch: x64
             asset_kind: installer
-            upload_updater: true
+            upload_updater: false
           - platform: ubuntu-22.04
             args: --bundles deb,rpm
             asset_os: linux
@@ -217,3 +227,43 @@ jobs:
           uploadPlainBinary: true
           assetNamePattern: "object0_[version]_${{ matrix.asset_os }}_${{ matrix.asset_arch }}_standalone[ext]"
           includeUpdaterJson: false
+
+  check-feed:
+    needs: publish-standalone-binaries
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Download the release's feed
+        uses: actions/github-script@v8
+        with:
+          github-token: ${{ secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
+          script: |
+            const fs = require('fs');
+            const { data: release } = await github.rest.repos.getReleaseByTag({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              tag: '${{ inputs.tag }}',
+            });
+            const asset = release.assets.find((a) => a.name === 'latest.json');
+            if (!asset) {
+              core.setFailed('The release has no latest.json');
+              return;
+            }
+            const { data } = await github.rest.repos.getReleaseAsset({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              asset_id: asset.id,
+              headers: { accept: 'application/octet-stream' },
+            });
+            fs.writeFileSync('latest.json', Buffer.from(data));
+
+      - name: Fail on any macOS key every macOS copy looks up
+        run: node ./scripts/updater/verify-static-manifest.mjs --manifest latest.json --target linux-x86_64 --skip-artifact
