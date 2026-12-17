@@ -402,6 +402,95 @@ pub(crate) fn stop_folder_sync_rule(app: &AppHandle, rule_id: &str) {
     }
 }
 
+/// Watches a rule's local folder and wakes its sync loop on any change.
+fn arm_folder_sync_watcher(
+    app: &AppHandle,
+    rule_id: &str,
+    local_watch_path: &Path,
+    control: &FolderSyncTaskControl,
+) {
+    let app_for_watch = app.clone();
+    let rule_id_for_watch = rule_id.to_string();
+    let cancel_flag = control.cancel_flag.clone();
+    let pause_flag = control.pause_flag.clone();
+    let wake_tx = control.wake_tx.clone();
+    match recommended_watcher(move |event_result: Result<notify::Event, notify::Error>| {
+        match event_result {
+            Ok(_event) => {
+                if cancel_flag.load(Ordering::SeqCst) {
+                    return;
+                }
+                mark_folder_sync_last_change(&app_for_watch, &rule_id_for_watch, 1);
+                if !pause_flag.load(Ordering::SeqCst) {
+                    wake_folder_sync_slot(&wake_tx);
+                }
+            }
+            Err(err) => {
+                emit_folder_sync_error_event(
+                    &app_for_watch,
+                    &rule_id_for_watch,
+                    &format!("Folder watcher error: {err}"),
+                );
+            }
+        }
+    }) {
+        Ok(mut watcher) => {
+            if let Err(err) = watcher.watch(local_watch_path, RecursiveMode::Recursive) {
+                emit_folder_sync_error_event(
+                    app,
+                    rule_id,
+                    &format!(
+                        "Failed to watch folder {}: {err}",
+                        local_watch_path.display()
+                    ),
+                );
+            } else if let Ok(mut watcher_slot) = control.watcher.lock() {
+                *watcher_slot = Some(watcher);
+            } else {
+                emit_folder_sync_error_event(
+                    app,
+                    rule_id,
+                    "Failed to store folder watcher handle",
+                );
+            }
+        }
+        Err(err) => {
+            emit_folder_sync_error_event(
+                app,
+                rule_id,
+                &format!("Failed to start folder watcher: {err}"),
+            );
+        }
+    }
+}
+
+/// Keeps a rule's watcher in step with its folder: drops it while the folder
+/// is missing (a watch on a vanished folder never fires again) and arms a new
+/// one once the folder is back.
+fn refresh_folder_sync_watcher(
+    app: &AppHandle,
+    rule: &FolderSyncRuleRecord,
+    control: &FolderSyncTaskControl,
+) {
+    if rule.direction == SyncDirection::RemoteToLocal {
+        return;
+    }
+    let root = expand_user_path(&rule.local_path);
+    let armed = match control.watcher.lock() {
+        Ok(slot) => slot.is_some(),
+        Err(_) => return,
+    };
+    match (local_root_problem(&root), armed) {
+        (Some(_), true) => {
+            if let Ok(mut slot) = control.watcher.lock() {
+                *slot = None;
+            }
+        }
+        (None, false) => arm_folder_sync_watcher(app, &rule.id, &root, control),
+        _ => {}
+    }
+}
+
 pub(crate) fn start_folder_sync_rule(app: &AppHandle, rule_id: &str) -> Result<(), String> {
     let rule = get_folder_sync_rule(rule_id)?;
     if !rule.enabled {
@@ -439,69 +528,26 @@ pub(crate) fn start_folder_sync_rule(app: &AppHandle, rule_id: &str) -> Result<(
 
     if rule.direction != SyncDirection::RemoteToLocal {
         let local_watch_path = expand_user_path(&rule.local_path);
-        if let Err(err) = fs::create_dir_all(&local_watch_path) {
-            emit_folder_sync_error_event(
-                app,
-                &rule.id,
-                &format!(
-                    "Failed to initialize watched folder {}: {err}",
-                    local_watch_path.display()
-                ),
-            );
-        } else {
-            let app_for_watch = app.clone();
-            let rule_id_for_watch = rule.id.clone();
-            let cancel_flag = control.cancel_flag.clone();
-            let pause_flag = control.pause_flag.clone();
-            let wake_tx = control.wake_tx.clone();
-            match recommended_watcher(move |event_result: Result<notify::Event, notify::Error>| {
-                match event_result {
-                    Ok(_event) => {
-                        if cancel_flag.load(Ordering::SeqCst) {
-                            return;
-                        }
-                        mark_folder_sync_last_change(&app_for_watch, &rule_id_for_watch, 1);
-                        if !pause_flag.load(Ordering::SeqCst) {
-                            wake_folder_sync_slot(&wake_tx);
-                        }
-                    }
-                    Err(err) => {
-                        emit_folder_sync_error_event(
-                            &app_for_watch,
-                            &rule_id_for_watch,
-                            &format!("Folder watcher error: {err}"),
-                        );
-                    }
-                }
-            }) {
-                Ok(mut watcher) => {
-                    if let Err(err) = watcher.watch(&local_watch_path, RecursiveMode::Recursive) {
-                        emit_folder_sync_error_event(
-                            app,
-                            &rule.id,
-                            &format!(
-                                "Failed to watch folder {}: {err}",
-                                local_watch_path.display()
-                            ),
-                        );
-                    } else if let Ok(mut watcher_slot) = control.watcher.lock() {
-                        *watcher_slot = Some(watcher);
-                    } else {
-                        emit_folder_sync_error_event(
-                            app,
-                            &rule.id,
-                            "Failed to store folder watcher handle",
-                        );
-                    }
-                }
-                Err(err) => {
-                    emit_folder_sync_error_event(
-                        app,
-                        &rule.id,
-                        &format!("Failed to start folder watcher: {err}"),
-                    );
-                }
+        let has_known_records = !load_folder_sync_file_records(&rule.id).is_empty();
+        let mut reported = false;
+        if should_create_local_root(rule.direction, &local_watch_path, has_known_records) {
+            if let Err(err) = fs::create_dir_all(&local_watch_path) {
+                emit_folder_sync_error_event(
+                    app,
+                    &rule.id,
+                    &format!(
+                        "Failed to initialize watched folder {}: {err}",
+                        local_watch_path.display()
+                    ),
+                );
+                reported = true;
             }
+        }
+        match local_root_problem(&local_watch_path) {
+            // The sync loop arms the watcher once the folder is back.
+            Some(problem) if !reported => emit_folder_sync_error_event(app, &rule.id, &problem),
+            Some(_) => {}
+            None => arm_folder_sync_watcher(app, &rule.id, &local_watch_path, &control),
         }
     }
 
@@ -543,6 +589,7 @@ pub(crate) fn start_folder_sync_rule(app: &AppHandle, rule_id: &str) -> Result<(
                 continue;
             }
 
+            refresh_folder_sync_watcher(&app_handle, &rule, &control);
             match run_folder_sync_once(&app_handle, &rule, &control).await {
                 Ok(()) => {
                     let status = if control.pause_flag.load(Ordering::SeqCst) {
@@ -830,16 +877,93 @@ pub(crate) fn resolve_folder_sync_action(
     }
 }
 
+/// Why a rule's local folder can't be read as it stands, or `None` when it
+/// can. A missing folder (an unmounted drive, a renamed or moved folder), a
+/// file in its place, or an unreadable folder would all scan as empty.
+pub(crate) fn local_root_problem(root: &Path) -> Option<String> {
+    let path = root.display();
+    match fs::metadata(root) {
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Some(format!(
+            "Local folder is missing: {path}. Sync resumes when it's back."
+        )),
+        Err(err) => Some(format!(
+            "Local folder can't be read: {path} ({err}). Sync resumes when it can be read."
+        )),
+        Ok(meta) if !meta.is_dir() => Some(format!(
+            "Local folder is not a folder: {path}. Sync resumes when it's a folder again."
+        )),
+        Ok(_) => match fs::read_dir(root) {
+            Ok(_) => None,
+            Err(err) => Some(format!(
+                "Local folder can't be read: {path} ({err}). Sync resumes when it can be read."
+            )),
+        },
+    }
+}
+
+/// Scans a rule's local folder for planning. A folder that scans as empty
+/// because it is missing, not a folder or unreadable would turn every known
+/// file into "Local deleted" and delete the bucket's copies, so a rule that
+/// can delete remote files and has known records refuses instead, until the
+/// folder is back. A new rule (no records) and a RemoteToLocal rule, which
+/// never deletes remote files, scan as before.
+pub(crate) fn scan_local_root_for_rule(
+    rule: &FolderSyncRuleRecord,
+    known_records: &[FolderSyncFileRecord],
+) -> Result<Vec<LocalFileInfo>, String> {
+    let local_root = expand_user_path(&rule.local_path);
+    if rule.direction != SyncDirection::RemoteToLocal && !known_records.is_empty() {
+        if let Some(problem) = local_root_problem(&local_root) {
+            return Err(problem);
+        }
+    }
+    Ok(scan_local_directory(&local_root, &rule.exclude_patterns))
+}
+
+/// Whether starting a rule creates its missing local folder: only for a new
+/// rule that syncs local files. A rule with known records whose folder is
+/// gone must not get an empty one in its place.
+pub(crate) fn should_create_local_root(
+    direction: SyncDirection,
+    root: &Path,
+    has_known_records: bool,
+) -> bool {
+    direction != SyncDirection::RemoteToLocal
+        && !has_known_records
+        && matches!(
+            fs::symlink_metadata(root),
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound
+        )
+}
+
 pub(crate) async fn generate_folder_sync_diff_for_rule(
     rule: &FolderSyncRuleRecord,
     client: &S3Client,
     known_records: &[FolderSyncFileRecord],
 ) -> Result<FolderSyncDiffRecord, String> {
-    let local_root = expand_user_path(&rule.local_path);
-    let local_files = scan_local_directory(&local_root, &rule.exclude_patterns);
+    // Before contacting the bucket: nothing is planned against a missing folder.
+    let local_files = scan_local_root_for_rule(rule, known_records)?;
 
     let bucket_prefix = normalize_prefix(&rule.bucket_prefix);
     let remote_objects = s3_list_all_objects(client, &rule.bucket, &bucket_prefix).await?;
+
+    Ok(plan_folder_sync_diff(
+        rule,
+        local_files,
+        remote_objects,
+        known_records,
+    ))
+}
+
+/// The actions that bring a rule's local files, remote objects and known
+/// records back in sync.
+pub(crate) fn plan_folder_sync_diff(
+    rule: &FolderSyncRuleRecord,
+    local_files: Vec<LocalFileInfo>,
+    remote_objects: Vec<RemoteObject>,
+    known_records: &[FolderSyncFileRecord],
+) -> FolderSyncDiffRecord {
+    let bucket_prefix = normalize_prefix(&rule.bucket_prefix);
 
     let mut local_map: HashMap<String, LocalFileInfo> = HashMap::new();
     for local in local_files {
@@ -941,7 +1065,7 @@ pub(crate) async fn generate_folder_sync_diff_for_rule(
         }
     }
 
-    Ok(diff)
+    diff
 }
 
 pub(crate) fn emit_folder_sync_status_event(app: &AppHandle, status: &FolderSyncStateRecord) {
@@ -1024,4 +1148,219 @@ pub(crate) fn folder_sync_statuses_snapshot(app: &AppHandle) -> Vec<FolderSyncSt
     let mut statuses: Vec<FolderSyncStateRecord> = runtime.statuses.values().cloned().collect();
     statuses.sort_by(|a, b| a.rule_id.cmp(&b.rule_id));
     statuses
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct TempRoot(PathBuf);
+
+    impl TempRoot {
+        fn new(name: &str) -> Self {
+            let path = std::env::temp_dir().join(format!(
+                "object0-sync-root-{name}-{}",
+                std::process::id()
+            ));
+            let _ = fs::remove_dir_all(&path);
+            fs::create_dir_all(&path).unwrap();
+            TempRoot(path)
+        }
+    }
+
+    impl Drop for TempRoot {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn rule(local_path: &Path, direction: SyncDirection) -> FolderSyncRuleRecord {
+        FolderSyncRuleRecord {
+            id: "rule".into(),
+            profile_id: "profile".into(),
+            bucket: "bucket".into(),
+            bucket_prefix: String::new(),
+            local_path: local_path.to_string_lossy().into_owned(),
+            direction,
+            enabled: true,
+            conflict_resolution: ConflictResolution::NewerWins,
+            poll_interval_ms: 1000,
+            exclude_patterns: Vec::new(),
+            last_sync_at: None,
+            last_sync_status: None,
+            last_sync_error: None,
+            created_at: "2026-12-17T00:00:00Z".into(),
+        }
+    }
+
+    fn known(path: &str, local: &LocalFileInfo) -> FolderSyncFileRecord {
+        FolderSyncFileRecord {
+            relative_path: path.into(),
+            local_mtime: local.mtime_ms,
+            local_size: local.size,
+            remote_etag: format!("etag-{path}"),
+            remote_last_modified: "2026-12-17T00:00:00Z".into(),
+            remote_size: local.size,
+            synced_at: "2026-12-17T00:00:00Z".into(),
+        }
+    }
+
+    fn remote(path: &str, size: i64) -> RemoteObject {
+        RemoteObject {
+            key: path.into(),
+            size,
+            etag: format!("etag-{path}"),
+            last_modified: "2026-12-17T00:00:00Z".into(),
+        }
+    }
+
+    /// Records and remote objects for two files that were in sync.
+    fn synced_pair() -> (Vec<FolderSyncFileRecord>, Vec<RemoteObject>) {
+        let a = LocalFileInfo { relative_path: "a.txt".into(), size: 1, mtime_ms: 1 };
+        let b = LocalFileInfo { relative_path: "dir/b.txt".into(), size: 2, mtime_ms: 2 };
+        (
+            vec![known("a.txt", &a), known("dir/b.txt", &b)],
+            vec![remote("a.txt", 1), remote("dir/b.txt", 2)],
+        )
+    }
+
+    const SYNCING_DIRECTIONS: [SyncDirection; 2] =
+        [SyncDirection::Bidirectional, SyncDirection::LocalToRemote];
+
+    #[test]
+    fn a_missing_root_with_records_plans_nothing() {
+        let parent = TempRoot::new("missing");
+        let root = parent.0.join("unmounted-drive");
+        let (records, _) = synced_pair();
+        for direction in SYNCING_DIRECTIONS {
+            let err = scan_local_root_for_rule(&rule(&root, direction), &records).unwrap_err();
+            assert_eq!(
+                err,
+                format!(
+                    "Local folder is missing: {}. Sync resumes when it's back.",
+                    root.display()
+                )
+            );
+        }
+        assert!(!root.exists(), "the check must not recreate the folder");
+    }
+
+    #[test]
+    fn a_root_that_is_a_file_plans_nothing() {
+        let parent = TempRoot::new("file");
+        let root = parent.0.join("not-a-folder");
+        fs::write(&root, b"x").unwrap();
+        let (records, _) = synced_pair();
+        for direction in SYNCING_DIRECTIONS {
+            let err = scan_local_root_for_rule(&rule(&root, direction), &records).unwrap_err();
+            assert_eq!(
+                err,
+                format!(
+                    "Local folder is not a folder: {}. Sync resumes when it's a folder again.",
+                    root.display()
+                )
+            );
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn an_unreadable_root_plans_nothing() {
+        use std::os::unix::fs::PermissionsExt;
+        let parent = TempRoot::new("unreadable");
+        let root = parent.0.join("locked");
+        fs::create_dir_all(&root).unwrap();
+        fs::set_permissions(&root, fs::Permissions::from_mode(0o000)).unwrap();
+        let readable_anyway = fs::read_dir(&root).is_ok(); // running as root
+        let (records, _) = synced_pair();
+        let result = scan_local_root_for_rule(&rule(&root, SyncDirection::Bidirectional), &records);
+        fs::set_permissions(&root, fs::Permissions::from_mode(0o755)).unwrap();
+        if readable_anyway {
+            return;
+        }
+        let err = result.unwrap_err();
+        assert!(
+            err.starts_with(&format!("Local folder can't be read: {}", root.display())),
+            "{err}"
+        );
+        assert!(err.ends_with("Sync resumes when it can be read."), "{err}");
+    }
+
+    #[test]
+    fn a_root_that_is_back_syncs_normally() {
+        let root = TempRoot::new("back");
+        fs::create_dir_all(root.0.join("dir")).unwrap();
+        fs::write(root.0.join("a.txt"), b"1").unwrap();
+        fs::write(root.0.join("dir/b.txt"), b"22").unwrap();
+        let local = scan_local_directory(&root.0, &[]);
+        let records: Vec<FolderSyncFileRecord> = local
+            .iter()
+            .map(|file| known(&file.relative_path, file))
+            .collect();
+        let remotes = vec![remote("a.txt", 1), remote("dir/b.txt", 2)];
+
+        for direction in SYNCING_DIRECTIONS {
+            let rule = rule(&root.0, direction);
+            let files = scan_local_root_for_rule(&rule, &records).unwrap();
+            let diff = plan_folder_sync_diff(&rule, files, remotes.clone(), &records);
+            assert!(diff.delete_remote.is_empty());
+            assert_eq!(diff.unchanged, 2);
+        }
+
+        // A file deleted from a folder that is there is still a real delete.
+        fs::remove_file(root.0.join("a.txt")).unwrap();
+        let rule = rule(&root.0, SyncDirection::Bidirectional);
+        let files = scan_local_root_for_rule(&rule, &records).unwrap();
+        let diff = plan_folder_sync_diff(&rule, files, remotes, &records);
+        let deleted: Vec<&str> = diff
+            .delete_remote
+            .iter()
+            .map(|entry| entry.relative_path.as_str())
+            .collect();
+        assert_eq!(deleted, ["a.txt"]);
+    }
+
+    #[test]
+    fn remote_to_local_is_unaffected_by_a_missing_root() {
+        let parent = TempRoot::new("r2l");
+        let root = parent.0.join("missing");
+        let (records, remotes) = synced_pair();
+        let rule = rule(&root, SyncDirection::RemoteToLocal);
+        let files = scan_local_root_for_rule(&rule, &records).unwrap();
+        assert!(files.is_empty());
+        let diff = plan_folder_sync_diff(&rule, files, remotes, &records);
+        assert!(diff.delete_remote.is_empty());
+        let downloads: Vec<&str> = diff
+            .downloads
+            .iter()
+            .map(|entry| entry.reason.as_str())
+            .collect();
+        assert_eq!(downloads, ["Re-download (local deleted)"; 2]);
+    }
+
+    #[test]
+    fn a_missing_root_without_records_behaves_as_before() {
+        let parent = TempRoot::new("new-rule");
+        let root = parent.0.join("not-yet");
+        for direction in SYNCING_DIRECTIONS {
+            let rule = rule(&root, direction);
+            assert!(scan_local_root_for_rule(&rule, &[]).unwrap().is_empty());
+        }
+    }
+
+    #[test]
+    fn start_recreates_a_missing_root_only_for_a_new_rule() {
+        let parent = TempRoot::new("start");
+        let missing = parent.0.join("gone");
+        for direction in SYNCING_DIRECTIONS {
+            assert!(should_create_local_root(direction, &missing, false));
+            assert!(!should_create_local_root(direction, &missing, true));
+            assert!(!should_create_local_root(direction, &parent.0, false));
+        }
+        assert!(!should_create_local_root(
+            SyncDirection::RemoteToLocal,
+            &missing,
+            false
+        ));
+    }
 }
