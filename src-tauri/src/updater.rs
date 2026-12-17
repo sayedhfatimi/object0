@@ -18,16 +18,21 @@ pub(crate) enum UpdateMode {
     /// Installed by a system package manager (the AUR's `object0-bin` repackages
     /// the `.deb`): only tell the user a version exists.
     PackageManager,
-    /// No update channel (dev builds, unknown bundles): the update server is
-    /// never contacted.
+    /// No update channel (dev runs, other systems): the update server is never
+    /// contacted.
     Unavailable,
-    /// A standalone binary that can't safely replace itself (macOS outside an
-    /// app bundle): only tell the user a version exists, to download by hand.
+    /// A standalone release binary (the `--no-bundle` assets; on macOS, any
+    /// copy outside an app bundle): only tell the user a version exists, to
+    /// download by hand.
     Manual,
 }
 
 /// Decides the update mode from the OS, how the binary was bundled, whether
 /// it runs from inside a macOS app bundle, and whether it is a debug build.
+///
+/// A binary with no bundle marker (Linux, Windows) or outside an app bundle
+/// (macOS) is a standalone release binary in a release build, and a dev run
+/// in a debug build (`cfg!(debug_assertions)`).
 ///
 /// On macOS the updater plugin replaces the `.app` around the executable when
 /// it sits in `<name>.app/Contents/MacOS`, and otherwise replaces the
@@ -43,8 +48,10 @@ pub(crate) fn update_mode(
         ("linux", Some(BundleType::Deb | BundleType::Rpm)) => UpdateMode::PackageManager,
         ("windows", Some(BundleType::Nsis | BundleType::Msi)) => UpdateMode::SelfUpdate,
         ("macos", _) if in_macos_app_bundle => UpdateMode::SelfUpdate,
-        ("macos", _) if debug_build => UpdateMode::Unavailable,
-        ("macos", _) => UpdateMode::Manual,
+        // A dev run: no bundle, and a debug build.
+        ("macos", _) | ("linux" | "windows", None) if debug_build => UpdateMode::Unavailable,
+        // A standalone release binary (`--no-bundle`, or macOS outside a `.app`).
+        ("macos", _) | ("linux" | "windows", None) => UpdateMode::Manual,
         _ => UpdateMode::Unavailable,
     }
 }
@@ -483,18 +490,62 @@ mod tests {
 
     #[test]
     fn the_app_bundle_flag_only_matters_on_macos() {
+        for os in ["linux", "windows", "freebsd"] {
+            for bundle in [
+                None,
+                Some(BundleType::AppImage),
+                Some(BundleType::Deb),
+                Some(BundleType::Nsis),
+            ] {
+                for debug_build in [false, true] {
+                    assert_eq!(
+                        update_mode(os, bundle.clone(), true, debug_build),
+                        update_mode(os, bundle.clone(), false, debug_build)
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn linux_and_windows_standalone_release_binaries_are_manual() {
+        assert_eq!(update_mode("linux", None, false, false), UpdateMode::Manual);
         assert_eq!(
-            update_mode("linux", None, true, false),
+            update_mode("windows", None, false, false),
+            UpdateMode::Manual
+        );
+    }
+
+    #[test]
+    fn linux_and_windows_dev_runs_are_unavailable() {
+        assert_eq!(
+            update_mode("linux", None, false, true),
             UpdateMode::Unavailable
         );
         assert_eq!(
-            update_mode("linux", Some(BundleType::Deb), true, false),
-            UpdateMode::PackageManager
+            update_mode("windows", None, false, true),
+            UpdateMode::Unavailable
         );
+    }
+
+    #[test]
+    fn installed_copies_keep_their_mode_in_debug_builds() {
         assert_eq!(
-            update_mode("windows", Some(BundleType::Nsis), false, true),
+            update_mode("linux", Some(BundleType::AppImage), false, true),
             UpdateMode::SelfUpdate
         );
+        for bundle in [BundleType::Deb, BundleType::Rpm] {
+            assert_eq!(
+                update_mode("linux", Some(bundle), false, true),
+                UpdateMode::PackageManager
+            );
+        }
+        for bundle in [BundleType::Nsis, BundleType::Msi] {
+            assert_eq!(
+                update_mode("windows", Some(bundle), false, true),
+                UpdateMode::SelfUpdate
+            );
+        }
     }
 
     fn in_app_bundle(path: &str) -> bool {
@@ -612,15 +663,13 @@ mod tests {
     }
 
     #[test]
-    fn unknown_bundle_is_unavailable() {
-        assert_eq!(
-            update_mode("linux", None, false, false),
-            UpdateMode::Unavailable
-        );
-        assert_eq!(
-            update_mode("windows", None, false, false),
-            UpdateMode::Unavailable
-        );
+    fn other_systems_are_unavailable() {
+        for debug_build in [false, true] {
+            assert_eq!(
+                update_mode("freebsd", None, false, debug_build),
+                UpdateMode::Unavailable
+            );
+        }
     }
 
     #[test]
