@@ -6,7 +6,7 @@ On macOS, `Cmd` works wherever this page says `Ctrl`.
 
 ## App-wide
 
-These work on the main screen once the vault is unlocked, even while you are typing in a text field.
+These work on the main screen, even while you are typing in a text field. `Ctrl+\` also switches the theme on the setup and unlock screens.
 
 | Shortcut | Action |
 |---|---|

@@ -23,7 +23,7 @@ S3 has no real folders: a "folder" is a shared prefix in object keys, such as `p
 - The **table** view shows name, size and modified date; select a column heading to sort the files by it (folders stay first). The **grid** view shows the same items as tiles. Table or grid is one choice for the whole app: the toolbar buttons, **Default View** in [Settings](settings.md) and the command palette all change it, for every tab at once.
 - object0 loads one page of items at a time: 100 by default, or 25, 50 or 250 (**Page Size** in [Settings](settings.md)). When there are more, **Load More** at the bottom shows the next page in place of the current one. On a page that holds only folders, **Load More** does nothing.
 
-Whenever a job finishes, the list reloads from its first page and the selection is cleared.
+Whenever a job succeeds, the list reloads from its first page and the selection is cleared.
 
 ## Searching
 
@@ -52,9 +52,9 @@ Dragging files from your file manager onto the file list doesn't upload them in 
 
 - **A file** downloads to the `Downloads` folder in your home folder, under its own name. A file of that name already there is replaced. On Windows this depends on a `HOME` environment variable, which Windows doesn't usually set; without it the file doesn't reach your Downloads folder, so download through **Download as Archive** instead, which asks where to save.
 - **A folder** asks where to save it, then downloads everything under it into a folder of the same name there, one job per file. Keys that would land outside that folder (such as ones containing `..`) are skipped.
-- **Download as Archive** (in the **More** menu) packs the selected files and folders into one `.tar.gz` and asks where to save it. It is named after the current folder, or `<bucket>-export.tar.gz` at the top of a bucket. Files in the archive carry no modification dates.
+- **Download as Archive** (in the **More** menu) packs the selected files and folders into one `.tar.gz` and asks where to save it. It is named after the current folder, or `<bucket>-export.tar.gz` at the top of a bucket. Files in the archive are all dated 1 January 1970.
 
-A failed or cancelled download removes its partial file.
+A cancelled download removes its partial file; one that fails partway leaves it behind. A failed or cancelled archive removes its partial file.
 
 ## Details and keys
 
@@ -72,7 +72,7 @@ Rename a file with `F2` or by double-clicking its name in the table, with **Rena
 - A `/` in the new name moves the file into that folder.
 - Renaming isn't a job, so it shows no progress. Providers limit how large a file they will copy this way (5 GiB on Amazon S3), so a very large file may fail to rename.
 
-Folders can't be renamed: the grid view says so, and in the table view **Rename** on a folder shows nothing and leaves the table's keyboard keys unresponsive until you start a file rename or open another folder.
+Folders can't be renamed: the grid view says so, and in the table view **Rename** on a folder shows nothing and leaves the table's keyboard keys unresponsive until you start a file rename from its menu or by double-clicking, or switch to the grid view and back.
 
 ## Deleting
 

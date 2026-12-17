@@ -33,7 +33,7 @@ Finished, failed and cancelled jobs are saved, so the panel shows them again aft
 
 Jobs that are still queued or running when you quit are not saved or resumed, and closing the window quits without warning unless a live sync rule is running (see [Tray and window](tray-and-window.md#closing-the-window)). Locking the vault lets running jobs finish, but queued ones fail with "Vault is locked" when their turn comes.
 
-During a session the panel holds at most 200 jobs. When more are added, for example a folder upload of more than 200 files, the oldest drop out of the list but still run: they show no progress, can't be cancelled, send no notification, and don't reload the file list when they finish.
+During a session the panel holds at most 200 jobs. When more are added, for example a folder upload of more than 200 files, the oldest drop out of the list the next time it refreshes, but still run: from then on they show no progress, send no notification, and don't reload the file list when they finish. Running jobs stay listed.
 
 ## Notifications
 

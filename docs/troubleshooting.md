@@ -44,7 +44,7 @@ This page collects common problems and what to do about them. If yours isn't her
 
 **Object sync didn't do what its behaviour's name says.** In this version the behaviour labels don't match what they do; the preview is accurate. See [Sync](sync.md#behaviours).
 
-**Live sync keeps reporting the same conflict.** With **Keep both**, nothing is copied for a file changed on both sides, and the conflict is reported on every pass. Making the two copies identical doesn't end it; change the rule's conflict resolution to settle the file. See [Sync](sync.md#conflict-resolution).
+**Live sync keeps reporting the same conflict.** With **Keep both**, nothing is copied for a file changed on both sides, and the conflict is reported on every pass. For a file the rule synced before, making the two copies identical doesn't end it; change the rule's conflict resolution to settle the file. See [Sync](sync.md#conflict-resolution).
 
 **Live sync stopped.** Rules run only while the vault is unlocked: locking the vault, or quitting from the tray, stops them; unlock to start them again. **Pause All Syncing** in the tray pauses them until **Resume All Syncing**. A rule paused from its own card stays off until you enable it again.
 
@@ -54,4 +54,4 @@ This page collects common problems and what to do about them. If yours isn't her
 
 **There is no update button, only a notice.** This copy was installed from a `.deb` or `.rpm` (or the AUR), so your package manager updates it. See [Updates](updates.md#package-manager-installs).
 
-**My copy never mentions updates.** Either it is up to date, or it is a standalone Linux or Windows binary or a development run, which don't check. After unlocking, the update button can take up to 30 minutes to appear; failed checks show nothing. See [Updates](updates.md). See [Updates](updates.md#copies-that-never-check).
+**My copy never mentions updates.** Either it is up to date, or it is a standalone binary or development run on Linux or Windows, which don't check. After unlocking, the update button can take up to 30 minutes to appear; failed checks show nothing. See [Updates](updates.md#copies-that-never-check).

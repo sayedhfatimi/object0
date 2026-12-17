@@ -72,7 +72,7 @@ When a rule copies a file, it records what both sides looked like afterwards: th
   - Upload only: a local deletion deletes the remote file, and a remote deletion is uploaded again;
   - Download only: a remote deletion deletes the local file, and a local deletion is downloaded again.
 
-Because a file left alone at the first sync has no record, it stays in that state: a later edit that keeps its size isn't synced, an edit that changes its size goes to the conflict resolution, and deleting one copy copies the other one back.
+Because a file left alone at the first sync has no record, it stays in that state: a later edit that keeps its size isn't synced, an edit that changes its size goes to the conflict resolution, and, in a bidirectional rule, deleting one copy copies the other one back.
 
 Local files deleted by a sync are deleted outright, not moved to the trash or recycle bin.
 
@@ -81,7 +81,7 @@ Local files deleted by a sync are deleted outright, not moved to the trash or re
 - **Newer wins** (default) compares the local file's modified time with the remote file's last-modified time and keeps the newer; a tie keeps the local file. If the remote time can't be read, the file is reported as a conflict instead.
 - **Local always wins** uploads the local file over the remote one.
 - **Remote always wins** downloads the remote file over the local one.
-- **Keep both** copies nothing. Despite the name, no second copy is made: the file is left as it is on both sides and reported as a conflict on every pass. Making the two copies identical by hand doesn't end it, because both still differ from the record; switch the rule to another resolution to settle the file. Don't delete one copy to settle it: in a bidirectional rule that deletes the other copy too. **Clear conflicts** only clears the notices.
+- **Keep both** copies nothing. Despite the name, no second copy is made: the file is left as it is on both sides and reported as a conflict on every pass. For a file the rule has synced before, making the two copies identical by hand doesn't end it, because both still differ from the record; switch the rule to another resolution to settle the file. (For a file it never synced, equal sizes are enough to end the conflict.) Don't delete one copy to settle it: in a bidirectional rule that deletes the other copy too. **Clear conflicts** only clears the notices.
 
 The conflict resolution applies whatever the rule's direction: an upload-only rule set to **Remote always wins** still downloads a file that changed on both sides.
 
