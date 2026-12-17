@@ -119,7 +119,7 @@ export function ObjectGrid({
                 <div
                   className={`relative flex h-24 w-full flex-col items-center justify-center gap-1 overflow-hidden rounded-lg p-2 text-center ring-1 transition-all duration-150 ${
                     isSelected
-                      ? "bg-primary/20 shadow-sm ring-2 ring-primary"
+                      ? "bg-brand-solid/20 shadow-sm ring-2 ring-fg-brand-primary"
                       : "bg-card ring-transparent hover:ring-border"
                   }`}
                 >
@@ -164,7 +164,7 @@ export function ObjectGrid({
                 type="button"
                 className={`flex h-24 w-full min-w-0 cursor-pointer flex-col items-center justify-center gap-1 overflow-hidden rounded-lg p-2 text-center ring-1 transition-all duration-150 ${
                   isSelected
-                    ? "bg-primary/20 shadow-sm ring-2 ring-primary"
+                    ? "bg-brand-solid/20 shadow-sm ring-2 ring-fg-brand-primary"
                     : "bg-card ring-transparent hover:ring-border"
                 }`}
                 onClick={() => onToggleSelect(obj.key)}

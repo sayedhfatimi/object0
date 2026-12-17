@@ -50,7 +50,9 @@ export function UnlockScreen({ onForgotPassphrase }: UnlockScreenProps) {
               alt="object0"
               className="mx-auto mb-3 h-16 w-16"
             />
-            <h1 className="font-bold text-3xl text-primary">object0</h1>
+            <h1 className="font-bold text-3xl text-fg-brand-primary">
+              object0
+            </h1>
             <p className="mt-2 text-muted-foreground text-sm">
               S3 Bucket Manager
             </p>

@@ -69,7 +69,7 @@ export function TabBar() {
 
                 {/* Active indicator */}
                 {isActive && (
-                  <div className="absolute inset-x-0 -bottom-px h-0.5 bg-primary" />
+                  <div className="absolute inset-x-0 -bottom-px h-0.5 bg-brand-solid" />
                 )}
               </div>
             );

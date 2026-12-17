@@ -249,9 +249,9 @@ export function ObjectTable({
                   aria-selected={selectedKeys.has(p.prefix)}
                   className={`cursor-pointer transition-colors duration-150 ${
                     selectedKeys.has(p.prefix)
-                      ? "border-l-2 border-l-primary bg-primary/10"
+                      ? "border-l-2 border-l-primary bg-brand-solid/10"
                       : "border-l-2 border-l-transparent hover:bg-muted/50"
-                  } ${focusedIndex === i ? "outline outline-1 outline-primary/60" : ""}`}
+                  } ${focusedIndex === i ? "outline outline-1 outline-fg-brand-primary/60" : ""}`}
                   onDoubleClick={() => onNavigate(p.prefix)}
                   onClick={() => setFocusedIndex(i)}
                 />
@@ -296,9 +296,9 @@ export function ObjectTable({
                     aria-selected={selectedKeys.has(obj.key)}
                     className={`cursor-pointer transition-colors duration-150 ${
                       selectedKeys.has(obj.key)
-                        ? "border-l-2 border-l-primary bg-primary/10"
+                        ? "border-l-2 border-l-primary bg-brand-solid/10"
                         : "border-l-2 border-l-transparent hover:bg-muted/50"
-                    } ${focusedIndex === rowIdx ? "outline outline-1 outline-primary/60" : ""}`}
+                    } ${focusedIndex === rowIdx ? "outline outline-1 outline-fg-brand-primary/60" : ""}`}
                     onClick={() => setFocusedIndex(rowIdx)}
                   />
                 }
@@ -355,7 +355,7 @@ export function ObjectTable({
 
       {loading && (
         <div className="flex justify-center py-3">
-          <div className="size-4 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+          <div className="size-4 animate-spin rounded-full border-2 border-fg-brand-primary border-t-transparent" />
         </div>
       )}
     </div>

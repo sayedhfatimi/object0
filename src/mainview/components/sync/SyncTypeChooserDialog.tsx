@@ -76,11 +76,11 @@ export function SyncTypeChooserDialog() {
               <button
                 key={preference}
                 type="button"
-                className="w-full rounded-lg border border-border bg-background p-3 text-left transition-colors hover:border-primary/40 hover:bg-primary/5"
+                className="w-full rounded-lg border border-border bg-background p-3 text-left transition-colors hover:border-fg-brand-primary/40 hover:bg-brand-solid/5"
                 onClick={() => handleChoose(preference)}
               >
                 <div className="flex items-start gap-3">
-                  <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-muted text-primary">
+                  <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-muted text-fg-brand-primary">
                     {preference === "object-sync" ? (
                       <IconRotate className="size-4" />
                     ) : (
