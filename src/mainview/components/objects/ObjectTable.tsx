@@ -5,21 +5,20 @@ import type {
   SortField,
 } from "@shared/s3.types";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
+import { Checkbox, Input } from "@/components/app/Controls";
 import {
   Table,
   TableBody,
   TableCell,
   TableHead,
   TableHeader,
-} from "@/components/ui/table";
+} from "@/components/app/Table";
 import { formatBytes, formatRelativeDate, getFileName } from "@/lib/formatters";
 import { rpcCall } from "@/lib/rpc-client";
 import { useBucketStore, useObjectStore, useProfileStore } from "@/stores";
 import { FileIcon } from "../common/FileIcon";
 import { toast } from "../common/Toast";
-import { ObjectContextMenu } from "./ObjectContextMenu";
+import { ObjectContextMenu, useObjectContextMenu } from "./ObjectContextMenu";
 import { useObjectTableKeyboard } from "./useObjectTableKeyboard";
 
 interface ObjectTableProps {
@@ -56,6 +55,7 @@ export function ObjectTable({
   const renameRef = useRef<HTMLInputElement>(null);
   const profileId = useProfileStore((s) => s.activeProfileId);
   const bucket = useBucketStore((s) => s.selectedBucket);
+  const rowMenu = useObjectContextMenu();
   const startRename = useCallback((key: string) => {
     const name = getFileName(key);
     setRenamingKey(key);
@@ -153,211 +153,215 @@ export function ObjectTable({
   };
 
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: keyboard row navigation container
-    <div
-      ref={tableRef}
-      className="flex-1 overflow-auto outline-none"
-      // biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard row navigation container
-      tabIndex={0}
-      onKeyDown={handleTableKeyDown}
-    >
-      <Table aria-label="Object table" className="table-fixed">
-        <TableHeader className="sticky top-0 z-10 bg-muted/80 backdrop-blur-sm">
-          <tr className="hover:bg-transparent border-b">
-            <TableHead className="w-8 px-2">
-              <Checkbox
-                checked={allSelected}
-                onCheckedChange={() =>
-                  allSelected ? onClearSelection() : onSelectAll()
-                }
-                aria-label="Select all"
-              />
-            </TableHead>
-            <TableHead
-              className="select-none"
-              scope="col"
-              aria-sort={
-                sortField === "key"
-                  ? sortDir === "asc"
-                    ? "ascending"
-                    : "descending"
-                  : "none"
-              }
-            >
-              <button
-                type="button"
-                className="flex w-full items-center gap-1 text-left"
-                onClick={() => onSort("key")}
-              >
-                Name
-                <span aria-hidden>{getSortIndicator("key")}</span>
-              </button>
-            </TableHead>
-            <TableHead
-              className="w-24 select-none text-right"
-              scope="col"
-              aria-sort={
-                sortField === "size"
-                  ? sortDir === "asc"
-                    ? "ascending"
-                    : "descending"
-                  : "none"
-              }
-            >
-              <button
-                type="button"
-                className="ml-auto flex items-center gap-1 text-right"
-                onClick={() => onSort("size")}
-              >
-                Size
-                <span aria-hidden>{getSortIndicator("size")}</span>
-              </button>
-            </TableHead>
-            <TableHead
-              className="w-36 select-none text-right"
-              scope="col"
-              aria-sort={
-                sortField === "lastModified"
-                  ? sortDir === "asc"
-                    ? "ascending"
-                    : "descending"
-                  : "none"
-              }
-            >
-              <button
-                type="button"
-                className="ml-auto flex items-center gap-1 text-right"
-                onClick={() => onSort("lastModified")}
-              >
-                Modified
-                <span aria-hidden>{getSortIndicator("lastModified")}</span>
-              </button>
-            </TableHead>
-          </tr>
-        </TableHeader>
-        <TableBody>
-          {/* Prefixes (folders) */}
-          {prefixes.map((p, i) => (
-            <ObjectContextMenu
-              key={p.prefix}
-              objectKey={p.prefix}
-              isFolder
-              onRename={startRename}
-              triggerRender={
-                <tr
-                  data-row-index={i}
-                  aria-selected={selectedKeys.has(p.prefix)}
-                  className={`cursor-pointer transition-colors duration-150 ${
-                    selectedKeys.has(p.prefix)
-                      ? "border-l-2 border-l-fg-brand-primary bg-brand-solid/10"
-                      : "border-l-2 border-l-transparent hover:bg-muted/50"
-                  } ${focusedIndex === i ? "outline outline-1 outline-fg-brand-primary/60" : ""}`}
-                  onDoubleClick={() => onNavigate(p.prefix)}
-                  onClick={() => setFocusedIndex(i)}
-                />
-              }
-            >
-              <TableCell className="px-2">
+    <>
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: keyboard row navigation container */}
+      <div
+        ref={tableRef}
+        className="flex-1 overflow-auto outline-none"
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard row navigation container
+        tabIndex={0}
+        onKeyDown={handleTableKeyDown}
+      >
+        <Table aria-label="Object table" className="table-fixed">
+          <TableHeader className="sticky top-0 z-10 bg-muted/80 backdrop-blur-sm">
+            <tr className="hover:bg-transparent border-b">
+              <TableHead className="w-8 px-2">
                 <Checkbox
-                  checked={selectedKeys.has(p.prefix)}
-                  onCheckedChange={() => onToggleSelect(p.prefix)}
-                  aria-label={`Select ${p.prefix}`}
+                  checked={allSelected}
+                  onCheckedChange={() =>
+                    allSelected ? onClearSelection() : onSelectAll()
+                  }
+                  aria-label="Select all"
                 />
-              </TableCell>
-              <TableCell>
-                <div className="flex items-center gap-2">
-                  <FileIcon name="" isFolder />
-                  <button
-                    type="button"
-                    className="cursor-pointer border-none bg-transparent p-0 font-inherit text-inherit hover:underline"
-                    onClick={() => onNavigate(p.prefix)}
-                  >
-                    {p.prefix.split("/").filter(Boolean).pop()}/
-                  </button>
-                </div>
-              </TableCell>
-              <TableCell className="text-right text-foreground/40">—</TableCell>
-              <TableCell className="text-right text-foreground/40">—</TableCell>
-            </ObjectContextMenu>
-          ))}
-
-          {/* Objects (files) */}
-          {sorted.map((obj, i) => {
-            const rowIdx = prefixes.length + i;
-            return (
-              <ObjectContextMenu
-                key={obj.key}
-                objectKey={obj.key}
-                isFolder={false}
-                onRename={startRename}
-                triggerRender={
-                  <tr
-                    data-row-index={rowIdx}
-                    aria-selected={selectedKeys.has(obj.key)}
-                    className={`cursor-pointer transition-colors duration-150 ${
-                      selectedKeys.has(obj.key)
-                        ? "border-l-2 border-l-fg-brand-primary bg-brand-solid/10"
-                        : "border-l-2 border-l-transparent hover:bg-muted/50"
-                    } ${focusedIndex === rowIdx ? "outline outline-1 outline-fg-brand-primary/60" : ""}`}
-                    onClick={() => setFocusedIndex(rowIdx)}
-                  />
+              </TableHead>
+              <TableHead
+                className="select-none"
+                scope="col"
+                aria-sort={
+                  sortField === "key"
+                    ? sortDir === "asc"
+                      ? "ascending"
+                      : "descending"
+                    : "none"
+                }
+              >
+                <button
+                  type="button"
+                  className="flex w-full items-center gap-1 text-left"
+                  onClick={() => onSort("key")}
+                >
+                  Name
+                  <span aria-hidden>{getSortIndicator("key")}</span>
+                </button>
+              </TableHead>
+              <TableHead
+                className="w-24 select-none text-right"
+                scope="col"
+                aria-sort={
+                  sortField === "size"
+                    ? sortDir === "asc"
+                      ? "ascending"
+                      : "descending"
+                    : "none"
+                }
+              >
+                <button
+                  type="button"
+                  className="ml-auto flex items-center gap-1 text-right"
+                  onClick={() => onSort("size")}
+                >
+                  Size
+                  <span aria-hidden>{getSortIndicator("size")}</span>
+                </button>
+              </TableHead>
+              <TableHead
+                className="w-36 select-none text-right"
+                scope="col"
+                aria-sort={
+                  sortField === "lastModified"
+                    ? sortDir === "asc"
+                      ? "ascending"
+                      : "descending"
+                    : "none"
+                }
+              >
+                <button
+                  type="button"
+                  className="ml-auto flex items-center gap-1 text-right"
+                  onClick={() => onSort("lastModified")}
+                >
+                  Modified
+                  <span aria-hidden>{getSortIndicator("lastModified")}</span>
+                </button>
+              </TableHead>
+            </tr>
+          </TableHeader>
+          <TableBody>
+            {/* Prefixes (folders) */}
+            {prefixes.map((p, i) => (
+              <tr
+                key={p.prefix}
+                data-row-index={i}
+                aria-selected={selectedKeys.has(p.prefix)}
+                className={`cursor-pointer select-none transition-colors duration-150 ${
+                  selectedKeys.has(p.prefix)
+                    ? "border-l-2 border-l-fg-brand-primary bg-brand-solid/10"
+                    : "border-l-2 border-l-transparent hover:bg-muted/50"
+                } ${focusedIndex === i ? "outline outline-1 outline-fg-brand-primary/60" : ""}`}
+                onDoubleClick={() => onNavigate(p.prefix)}
+                onClick={() => setFocusedIndex(i)}
+                onContextMenu={
+                  rowMenu.getTriggerProps({ key: p.prefix, isFolder: true })
+                    .onContextMenu
                 }
               >
                 <TableCell className="px-2">
                   <Checkbox
-                    checked={selectedKeys.has(obj.key)}
-                    onCheckedChange={() => onToggleSelect(obj.key)}
-                    aria-label={`Select ${getFileName(obj.key)}`}
+                    checked={selectedKeys.has(p.prefix)}
+                    onCheckedChange={() => onToggleSelect(p.prefix)}
+                    aria-label={`Select ${p.prefix}`}
                   />
                 </TableCell>
                 <TableCell>
                   <div className="flex items-center gap-2">
-                    <FileIcon name={obj.key} />
-                    {renamingKey === obj.key ? (
-                      <Input
-                        ref={renameRef}
-                        type="text"
-                        className="h-6 max-w-md font-mono text-xs"
-                        value={renameValue}
-                        onChange={(e) => setRenameValue(e.target.value)}
-                        onBlur={() => void commitRename()}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") void commitRename();
-                          if (e.key === "Escape") setRenamingKey(null);
-                        }}
-                      />
-                    ) : (
-                      <button
-                        type="button"
-                        className="max-w-md cursor-text truncate border-none bg-transparent p-0 text-left font-inherit text-inherit"
-                        onDoubleClick={() => startRename(obj.key)}
-                        onKeyDown={(e) => {
-                          if (e.key === "F2") startRename(obj.key);
-                        }}
-                        aria-label={`Rename ${getFileName(obj.key)}`}
-                      >
-                        {getFileName(obj.key)}
-                      </button>
-                    )}
+                    <FileIcon name="" isFolder />
+                    <button
+                      type="button"
+                      className="cursor-pointer border-none bg-transparent p-0 font-inherit text-inherit hover:underline"
+                      onClick={() => onNavigate(p.prefix)}
+                    >
+                      {p.prefix.split("/").filter(Boolean).pop()}/
+                    </button>
                   </div>
                 </TableCell>
-                <TableCell className="text-right font-mono text-foreground/60">
-                  {formatBytes(obj.size)}
+                <TableCell className="text-right text-foreground/40">
+                  —
                 </TableCell>
-                <TableCell className="text-right text-foreground/60">
-                  {formatRelativeDate(obj.lastModified)}
+                <TableCell className="text-right text-foreground/40">
+                  —
                 </TableCell>
-              </ObjectContextMenu>
-            );
-          })}
-        </TableBody>
-      </Table>
+              </tr>
+            ))}
 
-      {loading && (
-        <div className="flex justify-center py-3">
-          <div className="size-4 animate-spin rounded-full border-2 border-fg-brand-primary border-t-transparent" />
-        </div>
-      )}
-    </div>
+            {/* Objects (files) */}
+            {sorted.map((obj, i) => {
+              const rowIdx = prefixes.length + i;
+              return (
+                <tr
+                  key={obj.key}
+                  data-row-index={rowIdx}
+                  aria-selected={selectedKeys.has(obj.key)}
+                  className={`cursor-pointer select-none transition-colors duration-150 ${
+                    selectedKeys.has(obj.key)
+                      ? "border-l-2 border-l-fg-brand-primary bg-brand-solid/10"
+                      : "border-l-2 border-l-transparent hover:bg-muted/50"
+                  } ${focusedIndex === rowIdx ? "outline outline-1 outline-fg-brand-primary/60" : ""}`}
+                  onClick={() => setFocusedIndex(rowIdx)}
+                  onContextMenu={
+                    rowMenu.getTriggerProps({ key: obj.key, isFolder: false })
+                      .onContextMenu
+                  }
+                >
+                  <TableCell className="px-2">
+                    <Checkbox
+                      checked={selectedKeys.has(obj.key)}
+                      onCheckedChange={() => onToggleSelect(obj.key)}
+                      aria-label={`Select ${getFileName(obj.key)}`}
+                    />
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex items-center gap-2">
+                      <FileIcon name={obj.key} />
+                      {renamingKey === obj.key ? (
+                        <Input
+                          ref={renameRef}
+                          type="text"
+                          className="h-6 max-w-md font-mono text-xs"
+                          value={renameValue}
+                          onChange={(e) => setRenameValue(e.target.value)}
+                          onBlur={() => void commitRename()}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") void commitRename();
+                            if (e.key === "Escape") setRenamingKey(null);
+                          }}
+                        />
+                      ) : (
+                        <button
+                          type="button"
+                          className="max-w-md cursor-text truncate border-none bg-transparent p-0 text-left font-inherit text-inherit"
+                          onDoubleClick={() => startRename(obj.key)}
+                          onKeyDown={(e) => {
+                            if (e.key === "F2") startRename(obj.key);
+                          }}
+                          aria-label={`Rename ${getFileName(obj.key)}`}
+                        >
+                          {getFileName(obj.key)}
+                        </button>
+                      )}
+                    </div>
+                  </TableCell>
+                  <TableCell className="text-right font-mono text-foreground/60">
+                    {formatBytes(obj.size)}
+                  </TableCell>
+                  <TableCell className="text-right text-foreground/60">
+                    {formatRelativeDate(obj.lastModified)}
+                  </TableCell>
+                </tr>
+              );
+            })}
+          </TableBody>
+        </Table>
+
+        {loading && (
+          <div className="flex justify-center py-3">
+            <div className="size-4 animate-spin rounded-full border-2 border-fg-brand-primary border-t-transparent" />
+          </div>
+        )}
+      </div>
+
+      {/* Outside the keyboard container: React key events bubble out of
+          portals, and the menu's own arrow keys must not move the row focus. */}
+      <ObjectContextMenu menu={rowMenu} onRename={startRename} />
+    </>
   );
 }

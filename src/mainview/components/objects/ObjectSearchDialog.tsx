@@ -7,7 +7,7 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
-} from "@/components/ui/command";
+} from "@/components/app/Command";
 import { useS3Objects } from "@/hooks";
 import { getFileName } from "@/lib/formatters";
 import { IconFile, IconFolder, IconMagnifyingGlass } from "@/lib/icons";

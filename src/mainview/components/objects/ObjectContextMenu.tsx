@@ -1,11 +1,8 @@
-import { ContextMenu as ContextMenuPrimitive } from "@base-ui/react/context-menu";
-import type { ReactNode } from "react";
 import {
-  ContextMenu,
-  ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuSeparator,
-} from "@/components/ui/context-menu";
+  ContextMenuOverlay,
+  useContextMenu,
+} from "@/components/base/dropdown/context-menu";
+import { Dropdown } from "@/components/base/dropdown/dropdown";
 import {
   IconArrowRightArrowLeft,
   IconCircleInfo,
@@ -25,28 +22,36 @@ import {
 } from "@/stores";
 import { toast } from "../common/Toast";
 
-interface ObjectContextMenuProps {
+/** The row or cell a context menu was opened on. */
+export interface ObjectMenuTarget {
   /** The object key or folder prefix for this item */
-  objectKey: string;
+  key: string;
   /** Whether this item is a folder (prefix ending in /) */
   isFolder: boolean;
-  /** Callback to open the rename UI for this key */
-  onRename: (key: string) => void;
-  /** The trigger element. The ContextMenuTrigger renders as a <div> by default.
-   *  Pass a `render` element if the trigger must render as a different tag
-   *  (e.g. `render={<tr />}` for table rows). */
-  children?: ReactNode;
-  /** Override the element that ContextMenuTrigger renders as (Base UI `render` prop) */
-  triggerRender?: React.ReactElement;
 }
 
-export function ObjectContextMenu({
-  objectKey,
-  isFolder,
-  onRename,
-  children,
-  triggerRender,
-}: ObjectContextMenuProps) {
+/**
+ * One context menu for a whole table or grid. Spread
+ * `menu.getTriggerProps(target).onContextMenu` on each row or cell: a
+ * right-click, or the synthetic `contextmenu` event Shift+F10 /
+ * the ContextMenu key dispatches on the focused row, opens the menu at the
+ * event's clientX/clientY for that target.
+ */
+export function useObjectContextMenu() {
+  return useContextMenu<ObjectMenuTarget>();
+}
+
+export type ObjectContextMenuState = ReturnType<typeof useObjectContextMenu>;
+
+interface ObjectContextMenuProps {
+  menu: ObjectContextMenuState;
+  /** Callback to open the rename UI for this key */
+  onRename: (key: string) => void;
+}
+
+export function ObjectContextMenu({ menu, onRename }: ObjectContextMenuProps) {
+  const objectKey = menu.data?.key ?? "";
+  const isFolder = menu.data?.isFolder ?? false;
   const profileId = useProfileStore((s) => s.activeProfileId);
   const bucket = useBucketStore((s) => s.selectedBucket);
   const openShareDialog = useUIStore((s) => s.openShareDialog);
@@ -126,77 +131,77 @@ export function ObjectContextMenu({
     }
   };
 
-  const menuContent = (
-    <ContextMenuContent>
+  const actions: Record<string, () => void> = {
+    details: handleDetails,
+    download: () => void handleDownload(),
+    share: handleShare,
+    rename: handleRename,
+    "copy-to-bucket": () =>
+      openTransferDialog({ keys: [objectKey], defaultMode: "copy" }),
+    "move-to-bucket": () =>
+      openTransferDialog({ keys: [objectKey], defaultMode: "move" }),
+    "copy-key": () => void handleCopyKey(),
+    delete: () => void handleDelete(),
+  };
+
+  return (
+    <ContextMenuOverlay
+      isOpen={menu.isOpen}
+      onOpenChange={menu.setOpen}
+      point={menu.point}
+      anchorRef={menu.anchorRef}
+      ariaLabel="Object actions"
+      className="w-52"
+      onAction={(key) => {
+        if (!menu.data) return;
+        actions[String(key)]?.();
+      }}
+    >
       {/* Details (files only) */}
       {!isFolder && (
-        <ContextMenuItem onClick={handleDetails}>
-          <IconCircleInfo className="size-4 shrink-0" /> Details
-        </ContextMenuItem>
+        <Dropdown.Item id="details" icon={IconCircleInfo}>
+          Details
+        </Dropdown.Item>
       )}
 
       {/* Download */}
-      <ContextMenuItem onClick={() => void handleDownload()}>
-        <IconCloudArrowDown className="size-4 shrink-0" /> Download
-      </ContextMenuItem>
+      <Dropdown.Item id="download" icon={IconCloudArrowDown}>
+        Download
+      </Dropdown.Item>
 
       {/* Share (files only) */}
       {!isFolder && (
-        <ContextMenuItem onClick={handleShare}>
-          <IconShareNodes className="size-4 shrink-0" /> Share
-        </ContextMenuItem>
+        <Dropdown.Item id="share" icon={IconShareNodes}>
+          Share
+        </Dropdown.Item>
       )}
 
       {/* Rename */}
-      <ContextMenuItem onClick={handleRename}>
-        <IconPen className="size-4 shrink-0" /> Rename
-      </ContextMenuItem>
+      <Dropdown.Item id="rename" icon={IconPen}>
+        Rename
+      </Dropdown.Item>
 
       {/* Copy to bucket */}
-      <ContextMenuItem
-        onClick={() =>
-          openTransferDialog({ keys: [objectKey], defaultMode: "copy" })
-        }
-      >
-        <IconCopy className="size-4 shrink-0" /> Copy to Bucket
-      </ContextMenuItem>
+      <Dropdown.Item id="copy-to-bucket" icon={IconCopy}>
+        Copy to Bucket
+      </Dropdown.Item>
 
       {/* Move to bucket */}
-      <ContextMenuItem
-        onClick={() =>
-          openTransferDialog({ keys: [objectKey], defaultMode: "move" })
-        }
-      >
-        <IconArrowRightArrowLeft className="size-4 shrink-0" /> Move to Bucket
-      </ContextMenuItem>
+      <Dropdown.Item id="move-to-bucket" icon={IconArrowRightArrowLeft}>
+        Move to Bucket
+      </Dropdown.Item>
 
       {/* Copy key */}
-      <ContextMenuItem onClick={() => void handleCopyKey()}>
-        <IconClipboard className="size-4 shrink-0" /> Copy Key
-      </ContextMenuItem>
+      <Dropdown.Item id="copy-key" icon={IconClipboard}>
+        Copy Key
+      </Dropdown.Item>
 
-      <ContextMenuSeparator />
+      <Dropdown.Separator />
 
       {/* Delete */}
-      <ContextMenuItem
-        variant="destructive"
-        onClick={() => void handleDelete()}
-      >
-        <IconTrashCan className="size-4 shrink-0" /> Delete
-      </ContextMenuItem>
-    </ContextMenuContent>
-  );
-
-  return (
-    <ContextMenu>
-      <ContextMenuPrimitive.Trigger
-        data-slot="context-menu-trigger"
-        className="select-none"
-        render={triggerRender}
-      >
-        {children}
-      </ContextMenuPrimitive.Trigger>
-      {menuContent}
-    </ContextMenu>
+      <Dropdown.Item id="delete" icon={IconTrashCan} destructive>
+        Delete
+      </Dropdown.Item>
+    </ContextMenuOverlay>
   );
 }
