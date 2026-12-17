@@ -6,7 +6,8 @@ import { AMBER_PAIRS, declsFor, pairRatio } from "./contrastInventory";
 
 /**
  * object0's warning amber lives in index.css, one value per variant. Every
- * pair must hold in every variant of every colour theme: icons 3:1, text
+ * pair must hold in every variant of every colour theme: icons (and badge
+ * or callout text on an amber tint) 3:1, amber text on a plain surface
  * 4.5:1 (owner, 2026-12-17: v1.5.0's light amber was ~2:1 as an icon).
  */
 
@@ -57,6 +58,7 @@ describe("warning amber", () => {
           id: pair.id,
           where: pair.where,
           text: "--warning",
+          textAlpha: pair.textAlpha,
           on: pair.on,
         });
         if (!(ratio >= floor)) {

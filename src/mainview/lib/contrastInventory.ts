@@ -738,78 +738,134 @@ export const TEXT_PAIRS: readonly TextPair[] = [
 /**
  * object0's warning amber (`--warning`, src/mainview/index.css), one value
  * per light/dark variant for every colour theme: the bridge has no warning
- * hue. `warningContrast.test.ts` holds each icon pair to 3:1 (WCAG 1.4.11)
- * and each text pair to 4.5:1, in every variant of every theme.
+ * hue. `warningContrast.test.ts` holds every pair below in every variant of
+ * every theme: icons, and badge or callout text on an amber tint, to 3:1
+ * (WCAG 1.4.11, the owner's requirement); amber text on a plain surface to
+ * 4.5:1.
  */
 export interface AmberPair {
   id: string;
   where: string;
   on: Layer;
-  /** "icon" needs 3:1; "text" needs 4.5:1. */
+  /** Extra opacity on the amber, from a modifier or a dimmed row. */
+  textAlpha?: number;
+  /** "icon" (icons, and text on an amber tint) needs 3:1; "text" 4.5:1. */
   kind: "icon" | "text";
 }
 
 const TABLE_SELECTED: Layer = { token: "--primary", alpha: 0.1, over: PAGE };
 const TABLE_HOVER: Layer = { token: "--muted", alpha: 0.5, over: PAGE };
-const AMBER_TINT: Layer = { token: "--warning", alpha: 0.15, over: CARD_SOLID };
+const TILE_SELECTED: Layer = { token: "--primary", alpha: 0.2, over: PAGE };
+const ROW_HOVER_ON_POPOVER: Layer = {
+  token: "--muted",
+  alpha: 0.8,
+  over: POPOVER,
+};
+const GHOST_HOVER_ON_CARD: Layer = { token: "--secondary", over: CARD_SOLID };
+const amberTint = (alpha: number): Layer => ({
+  token: "--warning",
+  alpha,
+  over: CARD_SOLID,
+});
 
 export const AMBER_PAIRS: readonly AmberPair[] = [
   {
-    id: "amber-folder-icon-page",
-    where: "Folder icon in the object grid (FileIcon.tsx:107)",
+    id: "amber-icon-table-row",
+    where: "Folder icon on a table row (ObjectTable.tsx:267, FileIcon.tsx:107)",
     on: PAGE,
     kind: "icon",
   },
   {
-    id: "amber-folder-icon-selected-row",
+    id: "amber-icon-table-row-selected",
     where: "Folder icon on a selected table row (ObjectTable.tsx:248)",
     on: TABLE_SELECTED,
     kind: "icon",
   },
   {
-    id: "amber-folder-icon-hovered-row",
-    where: "Folder icon on a hovered table row (ObjectTable.tsx:250)",
+    id: "amber-icon-table-row-hovered",
+    where: "Folder icon on a hovered table row (ObjectTable.tsx:249)",
     on: TABLE_HOVER,
     kind: "icon",
   },
   {
-    id: "amber-folder-icon-popover",
+    id: "amber-icon-grid-tile",
+    where: "Folder icon on a grid tile (ObjectGrid.tsx:123)",
+    on: CARD_SOLID,
+    kind: "icon",
+  },
+  {
+    id: "amber-icon-grid-tile-selected",
+    where: "Folder icon on a selected grid tile (ObjectGrid.tsx:122)",
+    on: TILE_SELECTED,
+    kind: "icon",
+  },
+  {
+    id: "amber-icon-search",
     where: "Folder icon in object search (ObjectSearchDialog.tsx:103)",
     on: POPOVER,
     kind: "icon",
   },
   {
-    id: "amber-star-sidebar",
+    id: "amber-icon-star",
     where:
       "Pinned bucket and favourite stars (BucketList.tsx:81, SidebarFavorites.tsx:81)",
     on: { token: "--sidebar" },
     kind: "icon",
   },
   {
+    id: "amber-icon-done-job",
+    where:
+      "Cancelled or move icon on a finished job, dimmed to 80% (JobItem.tsx:167)",
+    on: POPOVER,
+    textAlpha: 0.8,
+    kind: "icon",
+  },
+  {
+    id: "amber-icon-done-job-hovered",
+    where: "Finished job icon on a hovered row (JobItem.tsx:166)",
+    on: ROW_HOVER_ON_POPOVER,
+    kind: "icon",
+  },
+  {
+    id: "amber-icon-ghost-hover",
+    where:
+      "Amber icon or label on a hovered ghost button (SyncRuleCard.tsx:304, FolderSyncPanel.tsx:190)",
+    on: GHOST_HOVER_ON_CARD,
+    kind: "icon",
+  },
+  {
+    id: "amber-icon-muted",
+    where: "Recovery warning icon on a muted panel (RecoveryFlow.tsx:102)",
+    on: MUTED,
+    kind: "icon",
+  },
+  {
+    id: "amber-on-tint-10",
+    where:
+      "Warning callout text and icon on a 10% amber tint (SyncDialog.tsx:249, TransferDialog.tsx:258, RecoveryFlow.tsx:113)",
+    on: amberTint(0.1),
+    kind: "icon",
+  },
+  {
+    id: "amber-on-tint-15",
+    where:
+      "Expired and conflict badges on a 15% amber tint (ShareHistory.tsx:176, SyncRuleCard.tsx:56)",
+    on: amberTint(0.15),
+    kind: "icon",
+  },
+  {
+    id: "amber-on-tint-20",
+    where:
+      "Badges and the key icon on a 20% amber tint (FolderSyncPanel.tsx:152, SyncRuleCard.tsx:167, RecoveryKeyDisplay.tsx:61)",
+    on: amberTint(0.2),
+    kind: "icon",
+  },
+  {
     id: "amber-text-card",
     where:
-      "Warning text in dialogs and panels (SyncDialog.tsx, TransferDialog.tsx)",
+      "Amber text on cards, dialogs and slide-overs: the status bar, the sync panel, rule cards (StatusBar.tsx, FolderSyncPanel.tsx, SyncRuleCard.tsx:314)",
     on: CARD_SOLID,
     kind: "text",
-  },
-  {
-    id: "amber-text-page",
-    where: "Warning text in the status bar (StatusBar.tsx)",
-    on: PAGE,
-    kind: "text",
-  },
-  {
-    id: "amber-text-sidebar",
-    where: "Warning text in the sync panel (FolderSyncPanel.tsx)",
-    on: { token: "--sidebar" },
-    kind: "text",
-  },
-  {
-    id: "amber-on-amber-tint",
-    where:
-      "Warning text and badges on an amber tint (SyncRuleCard.tsx:56, ShareHistory.tsx:176)",
-    on: AMBER_TINT,
-    kind: "icon",
   },
 ];
 

@@ -267,7 +267,7 @@ export function SyncRuleCard({
               <IconXmark className="ml-1 inline size-[9px] text-destructive/80" />
             )}
             {rule.lastSyncStatus === "partial" && (
-              <IconTriangleExclamation className="ml-1 inline size-[9px] text-warning/80" />
+              <IconTriangleExclamation className="ml-1 inline size-[9px] text-warning" />
             )}
           </div>
         )}
@@ -311,7 +311,7 @@ export function SyncRuleCard({
             <Button
               variant="ghost"
               size="xs"
-              className={`gap-1 px-2 text-warning/80 hover:text-warning ${
+              className={`gap-1 px-2 text-warning ${
                 isCompact ? "h-5 min-h-5 text-[9px]" : "h-6 min-h-6 text-[10px]"
               }`}
               onClick={() => onClearConflicts(rule.id)}

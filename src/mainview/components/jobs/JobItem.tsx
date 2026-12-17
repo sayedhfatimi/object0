@@ -164,7 +164,7 @@ const JobItemInner = function JobItemInner({ job }: JobItemProps) {
       <button
         type="button"
         className={`flex w-full items-start gap-2.5 px-3 py-2 text-left transition-colors hover:bg-muted/80 ${
-          isDone ? "opacity-70 hover:opacity-100" : ""
+          isDone ? "opacity-80 hover:opacity-100" : ""
         }`}
         onClick={() => setOpen((v) => !v)}
       >
