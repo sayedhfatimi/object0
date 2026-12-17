@@ -8,6 +8,7 @@ const PACKAGE_MANAGER_UPDATE_REFUSAL: &str =
     "This copy of object0 is managed by your package manager. Update it there.";
 const UNAVAILABLE_UPDATE_REFUSAL: &str = "Updates aren't available for this build of object0.";
 const MANUAL_UPDATE_REFUSAL: &str = "This copy of object0 can't update itself. Download the new version from https://github.com/sayedhfatimi/object0/releases.";
+const MACOS_MANUAL_UPDATE_REFUSAL: &str = "This copy of object0 can't update itself. Download the new version from https://github.com/sayedhfatimi/object0/releases, or if you opened object0 from its disk image, move it to Applications first.";
 
 /// How this copy of object0 gets updated.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -21,14 +22,16 @@ pub(crate) enum UpdateMode {
     /// No update channel (dev runs, other systems): the update server is never
     /// contacted.
     Unavailable,
-    /// A standalone release binary (the `--no-bundle` assets; on macOS, any
-    /// copy outside an app bundle): only tell the user a version exists, to
-    /// download by hand.
+    /// A copy that can't replace itself, in a release build: the `--no-bundle`
+    /// assets, and on macOS any copy outside an installed app bundle (a
+    /// standalone binary, or an app on its disk image, another volume or
+    /// translocated). Only tell the user a version exists, to download by hand.
     Manual,
 }
 
-/// Decides the update mode from the OS, how the binary was bundled, whether
-/// it runs from inside a macOS app bundle, and whether it is a debug build.
+/// Decides the update mode from the OS, how the binary was bundled, whether a
+/// macOS copy can replace itself ([`macos_copy_can_replace_itself`]), and
+/// whether it is a debug build.
 ///
 /// A binary with no bundle marker (Linux, Windows) or outside an app bundle
 /// (macOS) is a standalone release binary in a release build, and a dev run
@@ -40,14 +43,14 @@ pub(crate) enum UpdateMode {
 pub(crate) fn update_mode(
     os: &str,
     bundle: Option<BundleType>,
-    in_macos_app_bundle: bool,
+    macos_can_replace_itself: bool,
     debug_build: bool,
 ) -> UpdateMode {
     match (os, bundle) {
         ("linux", Some(BundleType::AppImage)) => UpdateMode::SelfUpdate,
         ("linux", Some(BundleType::Deb | BundleType::Rpm)) => UpdateMode::PackageManager,
         ("windows", Some(BundleType::Nsis | BundleType::Msi)) => UpdateMode::SelfUpdate,
-        ("macos", _) if in_macos_app_bundle => UpdateMode::SelfUpdate,
+        ("macos", _) if macos_can_replace_itself => UpdateMode::SelfUpdate,
         // A dev run: no bundle, and a debug build.
         ("macos", _) | ("linux" | "windows", None) if debug_build => UpdateMode::Unavailable,
         // A standalone release binary (`--no-bundle`, or macOS outside a `.app`).
@@ -79,30 +82,63 @@ pub(crate) fn is_macos_app_bundle_executable(executable: &Path) -> bool {
     named(macos, "MacOS") && named(contents, "Contents") && is_app
 }
 
+/// Whether a macOS copy runs from somewhere the updater plugin can't replace
+/// it: a mounted disk image or any other volume under `/Volumes` (the plugin's
+/// backup folder is on the startup disk, so the move crosses devices), or a
+/// read-only Gatekeeper translocation (`…/AppTranslocation/…`). Moving the app
+/// to Applications fixes both. Looks at the path alone.
+pub(crate) fn is_macos_copy_to_move(executable: &Path) -> bool {
+    let mut components = executable.components();
+    let on_other_volume = components.next() == Some(std::path::Component::RootDir)
+        && components.next() == Some(std::path::Component::Normal("Volumes".as_ref()))
+        && components.next().is_some();
+    let translocated = executable
+        .components()
+        .any(|part| part == std::path::Component::Normal("AppTranslocation".as_ref()));
+    on_other_volume || translocated
+}
+
+/// Whether the updater plugin can safely replace this macOS copy: an app
+/// bundle that isn't on a disk image, another volume or translocated.
+pub(crate) fn macos_copy_can_replace_itself(executable: &Path) -> bool {
+    is_macos_app_bundle_executable(executable) && !is_macos_copy_to_move(executable)
+}
+
 /// The update mode of the running binary.
 pub(crate) fn current_update_mode() -> UpdateMode {
     // The same resolved path the updater plugin installs from; on macOS it is
     // an error when the path holds a symlink, and then the plugin can't
     // install either.
-    let in_macos_app_bundle = tauri::utils::platform::current_exe()
-        .map(|exe| is_macos_app_bundle_executable(&exe))
+    let macos_can_replace_itself = tauri::utils::platform::current_exe()
+        .map(|exe| macos_copy_can_replace_itself(&exe))
         .unwrap_or(false);
     update_mode(
         std::env::consts::OS,
         tauri::utils::platform::bundle_type(),
-        in_macos_app_bundle,
+        macos_can_replace_itself,
         cfg!(debug_assertions),
     )
+}
+
+/// Why a copy in `mode` on `os` won't download or install an update, or `None`
+/// when it updates itself. On macOS a `Manual` copy may be an app opened from
+/// its disk image, which can update itself once moved to Applications.
+pub(crate) fn update_refusal(mode: UpdateMode, os: &str) -> Option<&'static str> {
+    match mode {
+        UpdateMode::SelfUpdate => None,
+        UpdateMode::PackageManager => Some(PACKAGE_MANAGER_UPDATE_REFUSAL),
+        UpdateMode::Unavailable => Some(UNAVAILABLE_UPDATE_REFUSAL),
+        UpdateMode::Manual if os == "macos" => Some(MACOS_MANUAL_UPDATE_REFUSAL),
+        UpdateMode::Manual => Some(MANUAL_UPDATE_REFUSAL),
+    }
 }
 
 /// Refuses anything that would download or install an update unless this copy
 /// updates itself.
 pub(crate) fn ensure_self_update(mode: UpdateMode) -> Result<(), String> {
-    match mode {
-        UpdateMode::SelfUpdate => Ok(()),
-        UpdateMode::PackageManager => Err(PACKAGE_MANAGER_UPDATE_REFUSAL.to_string()),
-        UpdateMode::Unavailable => Err(UNAVAILABLE_UPDATE_REFUSAL.to_string()),
-        UpdateMode::Manual => Err(MANUAL_UPDATE_REFUSAL.to_string()),
+    match update_refusal(mode, std::env::consts::OS) {
+        None => Ok(()),
+        Some(refusal) => Err(refusal.to_string()),
     }
 }
 
@@ -914,11 +950,36 @@ mod tests {
     }
 
     #[test]
-    fn manual_mode_is_refused_by_the_guard() {
+    fn manual_mode_is_refused_with_download_advice() {
+        for os in ["linux", "windows"] {
+            assert_eq!(
+                update_refusal(UpdateMode::Manual, os),
+                Some("This copy of object0 can't update itself. Download the new version from https://github.com/sayedhfatimi/object0/releases.")
+            );
+        }
         assert_eq!(
-            ensure_self_update(UpdateMode::Manual),
-            Err("This copy of object0 can't update itself. Download the new version from https://github.com/sayedhfatimi/object0/releases.".to_string())
+            update_refusal(UpdateMode::Manual, "macos"),
+            Some("This copy of object0 can't update itself. Download the new version from https://github.com/sayedhfatimi/object0/releases, or if you opened object0 from its disk image, move it to Applications first.")
         );
+    }
+
+    #[test]
+    fn the_guard_uses_this_systems_refusal() {
+        for mode in [
+            UpdateMode::SelfUpdate,
+            UpdateMode::PackageManager,
+            UpdateMode::Unavailable,
+            UpdateMode::Manual,
+        ] {
+            assert_eq!(
+                ensure_self_update(mode),
+                match update_refusal(mode, std::env::consts::OS) {
+                    None => Ok(()),
+                    Some(text) => Err(text.to_string()),
+                }
+            );
+        }
+        assert_eq!(update_refusal(UpdateMode::SelfUpdate, "macos"), None);
     }
 
     #[test]
@@ -1061,5 +1122,72 @@ mod tests {
                 "capabilities/default.json grants {name}"
             );
         }
+    }
+
+    fn needs_moving(path: &str) -> bool {
+        is_macos_copy_to_move(Path::new(path))
+    }
+
+    #[test]
+    fn an_app_run_from_the_mounted_dmg_needs_moving() {
+        assert!(needs_moving(
+            "/Volumes/object0/object0.app/Contents/MacOS/object0"
+        ));
+        assert!(needs_moving(
+            "/Volumes/object0 2.0.0/object0.app/Contents/MacOS/object0"
+        ));
+    }
+
+    #[test]
+    fn an_app_on_another_volume_needs_moving() {
+        // The plugin's backup folder is on the startup disk, so replacing an
+        // app on another volume fails with a cross-device rename.
+        assert!(needs_moving(
+            "/Volumes/External/Apps/object0.app/Contents/MacOS/object0"
+        ));
+    }
+
+    #[test]
+    fn a_translocated_app_needs_moving() {
+        assert!(needs_moving(
+            "/private/var/folders/ab/cd1234/T/AppTranslocation/0A1B2C3D-4E5F/d/object0.app/Contents/MacOS/object0"
+        ));
+    }
+
+    #[test]
+    fn an_installed_app_does_not_need_moving() {
+        assert!(!needs_moving(
+            "/Applications/object0.app/Contents/MacOS/object0"
+        ));
+        assert!(!needs_moving(
+            "/Users/me/Applications/object0.app/Contents/MacOS/object0"
+        ));
+        assert!(!needs_moving(
+            "/Users/me/Volumes/object0.app/Contents/MacOS/object0"
+        ));
+        assert!(!needs_moving(
+            "/Users/me/AppTranslocationNotes/object0.app/Contents/MacOS/object0"
+        ));
+        assert!(!needs_moving(
+            "Volumes/x/object0.app/Contents/MacOS/object0"
+        ));
+        assert!(!needs_moving("/Volumes"));
+    }
+
+    #[test]
+    fn only_an_installed_app_bundle_can_replace_itself() {
+        let can = |path: &str| macos_copy_can_replace_itself(Path::new(path));
+        assert!(can("/Applications/object0.app/Contents/MacOS/object0"));
+        assert!(can(
+            "/Users/me/Applications/object0.app/Contents/MacOS/object0"
+        ));
+        assert!(!can("/Volumes/object0/object0.app/Contents/MacOS/object0"));
+        assert!(!can(
+            "/private/var/folders/ab/cd/T/AppTranslocation/0A1B/d/object0.app/Contents/MacOS/object0"
+        ));
+        assert!(!can("/Users/me/Downloads/object0"));
+        assert!(!can(
+            "/Users/me/Projects/object0/src-tauri/target/debug/object0"
+        ));
     }
 }

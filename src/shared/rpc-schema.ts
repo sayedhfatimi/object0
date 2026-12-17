@@ -276,7 +276,8 @@ export interface RPCSchema {
 /**
  * How this copy of object0 gets updated: it updates itself, its package
  * manager updates it, it has no updates (dev runs), or the user downloads the
- * new version (a standalone binary; on macOS, any copy outside an app bundle).
+ * new version (a standalone binary; on macOS, any copy outside an installed
+ * app bundle, such as an app opened from its disk image).
  */
 export type UpdateMode =
   | "selfUpdate"
