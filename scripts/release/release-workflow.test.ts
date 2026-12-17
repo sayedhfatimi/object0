@@ -94,6 +94,20 @@ describe("release.yml: Create or update GitHub release", () => {
       expect.objectContaining({ release_id: 42, draft: true }),
     );
     expect(outputs.release_id).toBe("42");
+    expect(github.paginate).toHaveBeenCalledWith(
+      github.rest.repos.listReleases,
+      expect.objectContaining({ owner: "sayedhfatimi", repo: "object0" }),
+    );
+    expect(github.rest.repos.getReleaseByTag).not.toHaveBeenCalled();
+  });
+
+  it("refuses when a published release has the tag, even beside a stale draft", async () => {
+    const { run, github } = await runUpsert("v2.0.0", [
+      { id: 43, tag_name: "v2.0.0", draft: true },
+      { id: 42, tag_name: "v2.0.0", draft: false },
+    ]);
+    await expect(run).rejects.toThrow(/already published/);
+    expect(github.rest.repos.updateRelease).not.toHaveBeenCalled();
   });
 
   it("refuses a published release and points at the rebuild workflow", async () => {
