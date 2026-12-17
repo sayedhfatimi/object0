@@ -12,13 +12,13 @@ Manage objects across AWS S3, Cloudflare R2, DigitalOcean Spaces, MinIO, Backbla
 [![Version](https://img.shields.io/badge/version-1.5.0-green.svg)](https://github.com/sayedhfatimi/object0/releases)
 [![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-lightgrey.svg)](#installation)
 
-Built with [Tauri](https://tauri.app) · [Rust](https://www.rust-lang.org) · [Bun](https://bun.sh) · [React](https://react.dev) · [Tailwind CSS](https://tailwindcss.com) · [shadcn/ui](https://ui.shadcn.com) · [Zustand](https://zustand.docs.pmnd.rs)
+Built with [Tauri](https://tauri.app) · [Rust](https://www.rust-lang.org) · [Bun](https://bun.sh) · [React](https://react.dev) · [Tailwind CSS](https://tailwindcss.com) · [Untitled UI](https://www.untitledui.com/react) · [Zustand](https://zustand.docs.pmnd.rs)
 
 </div>
 
 ---
 
-> **📖 Just want to use the app?** Read the **[User Guide](docs/USER_GUIDE.md)** — a complete, screenshot-free walkthrough of connecting providers, browsing, transferring, syncing, sharing, and shortcuts. The rest of this README is aimed at developers and contributors.
+> **📖 Just want to use the app?** Read the **[documentation](docs/README.md)**: installing, the vault, providers, browsing, transfers, sync, sharing, shortcuts and updates. The rest of this README is aimed at developers and contributors.
 
 ## Highlights
 
