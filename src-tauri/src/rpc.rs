@@ -694,7 +694,8 @@ pub(crate) async fn rpc_request(
             // The written name comes from the key, made safe here: a key is
             // bucket content and must never pick where the file lands.
             let file_name = safe_download_file_name(&input.key);
-            let local_path = download_destination(&expand_user_path("~/Downloads"), &input.key);
+            let file_name_for_reply = file_name.clone();
+            let local_path = download_destination(&downloads_dir()?, &input.key);
             let job_id = enqueue_job(
                 &app,
                 JobType::Download,
@@ -708,7 +709,7 @@ pub(crate) async fn rpc_request(
                     local_path: local_path.to_string_lossy().to_string(),
                 },
             )?;
-            Ok(json!({ "jobId": job_id }))
+            Ok(json!({ "jobId": job_id, "fileName": file_name_for_reply }))
         }
         RpcMethod::TransferPickAndUpload => {
             let input: PickUploadInput = parse_payload(payload)?;
@@ -817,10 +818,6 @@ pub(crate) async fn rpc_request(
                 return Err("Folder is empty".to_string());
             }
 
-            // Same rule as a single file: a prefix like `../` must not climb
-            // out of the folder the user picked.
-            let folder_name = safe_download_file_name(&input.prefix);
-
             let mut job_ids = Vec::new();
             for RemoteObject { key, size, .. } in objects {
                 let relative_path = if prefix.is_empty() {
@@ -833,15 +830,21 @@ pub(crate) async fn rpc_request(
                 if relative_path.is_empty() {
                     continue;
                 }
-                let Some(safe_relative) = sanitize_relative_path(&relative_path) else {
+                // The folder is named by the single-file rule (so a prefix
+                // like `../` can't climb out) and every segment below it too.
+                let Some(local_path) =
+                    folder_download_destination(&destination, &input.prefix, &relative_path)
+                else {
                     // Skip remote keys that would escape the destination directory.
                     continue;
                 };
-                let local_path = destination.join(&folder_name).join(&safe_relative);
+                let display_name = safe_download_relative_path_for(&relative_path, cfg!(windows))
+                    .map(|path| normalize_slashes(&path))
+                    .unwrap_or_else(|| relative_path.clone());
                 let job_id = enqueue_job(
                     &app,
                     JobType::Download,
-                    relative_path.clone(),
+                    display_name,
                     format!("Download {}/{}", input.bucket, key),
                     size.max(0),
                     JobTaskKind::Download {
