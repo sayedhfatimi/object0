@@ -1,4 +1,7 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { UPGRADE_SIGNAL_KEYS } from "@/stores/useThemeStore";
 import {
   applyThemeToRoot,
   COLOR_THEME_IDS,
@@ -480,10 +483,16 @@ describe("theme storage", () => {
   });
 
   it("uses the keys the start-up script reads", () => {
-    expect([THEME_STORE_KEY, SNAPSHOT_KEY]).toEqual([
-      "object0-theme",
-      "object0-theme-snapshot",
-    ]);
+    const html = readFileSync(
+      path.resolve(process.cwd(), "index.html"),
+      "utf8",
+    );
+    const read = [...html.matchAll(/localStorage\.getItem\("([^"]+)"\)/g)].map(
+      (m) => m[1],
+    );
+    expect(read).toContain(THEME_STORE_KEY);
+    expect(read).toContain(SNAPSHOT_KEY);
+    for (const key of UPGRADE_SIGNAL_KEYS) expect(read).toContain(key);
   });
 });
 
