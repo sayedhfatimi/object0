@@ -1,6 +1,10 @@
 #!/usr/bin/env node
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import {
+  defaultLookupDarwinKeys,
+  isDefaultLookupDarwinKey,
+} from "./feed-guard.mjs";
 
 function fail(message) {
   console.error(`Error: ${message}`);
@@ -69,6 +73,11 @@ const target = (args.target || "").trim();
 if (!target) {
   fail("--target is required (example: linux-x86_64)");
 }
+if (isDefaultLookupDarwinKey(target)) {
+  fail(
+    `Refusing macOS key '${target}': every macOS copy, bare binaries included, looks it up.`,
+  );
+}
 
 const artifactPath = path.resolve(args.artifact || "");
 if (!args.artifact) {
@@ -126,6 +135,13 @@ manifest.platforms[target] = {
   signature,
   url,
 };
+
+const reachable = defaultLookupDarwinKeys(manifest);
+if (reachable.length > 0) {
+  fail(
+    `Refusing to write macOS keys every macOS copy looks up: ${reachable.join(", ")}`,
+  );
+}
 
 const json = `${JSON.stringify(manifest, null, 2)}\n`;
 writeFileSync(outputPath, json, "utf8");
