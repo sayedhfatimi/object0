@@ -244,7 +244,10 @@ pub(crate) fn run_folder_sync_rule_update(
     drop(rules_lock);
 
     if forget_records {
-        let _ = ops.forget_records(rule_id);
+        if let Err(err) = ops.forget_records(rule_id) {
+            // Its epoch moved on regardless, so no earlier pass writes again.
+            eprintln!("Edited folder sync rule {rule_id}, but couldn't clear its records: {err}");
+        }
     }
     if updated.enabled {
         ops.start(rule_id);
