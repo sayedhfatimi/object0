@@ -855,6 +855,7 @@ pub fn run() {
                 let _ = win.set_decorations(false);
             }
 
+            warn_about_ignored_updater_overrides();
             let updater_handle = app.app_handle().clone();
             tauri::async_runtime::spawn(async move {
                 run_periodic_updater_checks(updater_handle).await;
