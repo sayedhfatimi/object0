@@ -55,41 +55,45 @@ jobs:
             const body = fs.readFileSync('RELEASE_NOTES.md', 'utf8').trim() || `Release ${tag}`;
             const prerelease = /-/.test(tag);
 
-            let release;
-            try {
-              const existing = await github.rest.repos.getReleaseByTag({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                tag,
-              });
-
-              release = await github.rest.repos.updateRelease({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                release_id: existing.data.id,
-                tag_name: tag,
-                name: tag,
-                body,
-                draft: existing.data.draft,
-                prerelease,
-              });
-            } catch (error) {
-              if (error.status !== 404) {
-                throw error;
-              }
-
-              // A draft until publish-feed has checked the feed, so nothing
-              // (latest.json included) is public before then.
-              release = await github.rest.repos.createRelease({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                tag_name: tag,
-                name: tag,
-                body,
-                draft: true,
-                prerelease,
-              });
+            // getReleaseByTag can't see drafts, so look through every release.
+            const releases = await github.paginate(github.rest.repos.listReleases, {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              per_page: 100,
+            });
+            const existing = releases.find((r) => r.tag_name === tag);
+            if (existing && !existing.draft) {
+              // A re-run would rebuild the macOS update archives while the
+              // published feed still carries their old signatures.
+              throw new Error(
+                `${tag} is already published, so this workflow won't rebuild it. ` +
+                  'To repair a published release, run the "Rebuild Tauri Bundles" ' +
+                  `workflow (.github/workflows/tauri-publish.yml) for ${tag}.`,
+              );
             }
+
+            // A draft until publish-feed has checked the feed, so nothing
+            // (latest.json included) is public before then.
+            const release = existing
+              ? await github.rest.repos.updateRelease({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  release_id: existing.id,
+                  tag_name: tag,
+                  name: tag,
+                  body,
+                  draft: true,
+                  prerelease,
+                })
+              : await github.rest.repos.createRelease({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  tag_name: tag,
+                  name: tag,
+                  body,
+                  draft: true,
+                  prerelease,
+                });
 
             core.setOutput('release_id', String(release.data.id));
 
