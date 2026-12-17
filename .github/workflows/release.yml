@@ -366,6 +366,27 @@ jobs:
               release_id,
               per_page: 100,
             });
+            // Upload under a spare name, then swap it in, so a re-run of a
+            // published release is never left without a feed.
+            for (const stale of assets.filter((a) => a.name === 'latest.next.json')) {
+              await github.rest.repos.deleteReleaseAsset({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                asset_id: stale.id,
+              });
+            }
+            const data = fs.readFileSync('feed/latest.json');
+            const { data: next } = await github.rest.repos.uploadReleaseAsset({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              release_id,
+              name: 'latest.next.json',
+              data,
+              headers: {
+                'content-type': 'application/json',
+                'content-length': data.length,
+              },
+            });
             const old = assets.find((a) => a.name === 'latest.json');
             if (old) {
               await github.rest.repos.deleteReleaseAsset({
@@ -374,17 +395,11 @@ jobs:
                 asset_id: old.id,
               });
             }
-            const data = fs.readFileSync('feed/latest.json');
-            await github.rest.repos.uploadReleaseAsset({
+            await github.rest.repos.updateReleaseAsset({
               owner: context.repo.owner,
               repo: context.repo.repo,
-              release_id,
+              asset_id: next.id,
               name: 'latest.json',
-              data,
-              headers: {
-                'content-type': 'application/json',
-                'content-length': data.length,
-              },
             });
             await github.rest.repos.updateRelease({
               owner: context.repo.owner,
@@ -399,7 +414,16 @@ jobs:
           TAG="${{ needs.release.outputs.tag }}"
           FEED="https://github.com/${{ github.repository }}/releases/download/${TAG}/latest.json"
           for target in darwin-aarch64-bundle darwin-x86_64-bundle linux-x86_64 windows-x86_64; do
-            node ./scripts/updater/verify-static-manifest.mjs --manifest "$FEED" --target "$target"
+            # The download host can lag a moment behind the publish.
+            for attempt in 1 2 3 4 5; do
+              if node ./scripts/updater/verify-static-manifest.mjs --manifest "$FEED" --target "$target"; then
+                break
+              fi
+              if [ "$attempt" = 5 ]; then
+                exit 1
+              fi
+              sleep 15
+            done
           done
 
   publish-aur:
