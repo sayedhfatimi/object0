@@ -249,7 +249,7 @@ export function ObjectTable({
                   aria-selected={selectedKeys.has(p.prefix)}
                   className={`cursor-pointer transition-colors duration-150 ${
                     selectedKeys.has(p.prefix)
-                      ? "border-l-2 border-l-primary bg-brand-solid/10"
+                      ? "border-l-2 border-l-fg-brand-primary bg-brand-solid/10"
                       : "border-l-2 border-l-transparent hover:bg-muted/50"
                   } ${focusedIndex === i ? "outline outline-1 outline-fg-brand-primary/60" : ""}`}
                   onDoubleClick={() => onNavigate(p.prefix)}
@@ -296,7 +296,7 @@ export function ObjectTable({
                     aria-selected={selectedKeys.has(obj.key)}
                     className={`cursor-pointer transition-colors duration-150 ${
                       selectedKeys.has(obj.key)
-                        ? "border-l-2 border-l-primary bg-brand-solid/10"
+                        ? "border-l-2 border-l-fg-brand-primary bg-brand-solid/10"
                         : "border-l-2 border-l-transparent hover:bg-muted/50"
                     } ${focusedIndex === rowIdx ? "outline outline-1 outline-fg-brand-primary/60" : ""}`}
                     onClick={() => setFocusedIndex(rowIdx)}
