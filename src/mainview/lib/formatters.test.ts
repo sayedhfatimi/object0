@@ -115,7 +115,10 @@ describe("formatDate", () => {
   });
 
   it("formats date and time in the host locale", () => {
-    expect(formatDate("2026-01-15T13:45:00Z")).toBe("Jan 15, 2026, 01:45 PM");
+    // ICU 72+ puts a narrow no-break space before PM; compare as plain spaces.
+    expect(formatDate("2026-01-15T13:45:00Z").replace(/\s/g, " ")).toBe(
+      "Jan 15, 2026, 01:45 PM",
+    );
   });
 });
 
