@@ -68,7 +68,11 @@ pub(crate) async fn run_folder_sync_once(
     let client = to_s3_client(&profile)?;
 
     let known_records = load_folder_sync_file_records(&rule.id);
-    let diff = generate_folder_sync_diff_for_rule(rule, &client, &known_records).await?;
+    let plan = generate_folder_sync_diff_for_rule(rule, &client, &known_records).await?;
+    if let Some(message) = held_back_message(&plan.held_back, &plan.unreadable) {
+        emit_folder_sync_error_event(app, &rule.id, &message);
+    }
+    let diff = plan.diff;
     for conflict in &diff.conflicts {
         emit_folder_sync_conflict_event(app, &rule.id, conflict);
     }
@@ -902,22 +906,72 @@ pub(crate) fn local_root_problem(root: &Path) -> Option<String> {
 }
 
 /// Scans a rule's local folder for planning. A folder that scans as empty
-/// because it is missing, not a folder or unreadable would turn every known
-/// file into "Local deleted" and delete the bucket's copies, so a rule that
-/// can delete remote files and has known records refuses instead, until the
-/// folder is back. A new rule (no records) and a RemoteToLocal rule, which
-/// never deletes remote files, scan as before.
+/// because it is missing, not a folder, unreadable or an empty mountpoint
+/// would turn every known file into "Local deleted" and delete the bucket's
+/// copies, so a rule that can delete remote files and has known records
+/// refuses instead, until the folder and its files are back. Emptying such a
+/// folder on purpose therefore needs the rule removed and added again. A new
+/// rule (no records) and a RemoteToLocal rule, which never deletes remote
+/// files, scan as before.
 pub(crate) fn scan_local_root_for_rule(
     rule: &FolderSyncRuleRecord,
     known_records: &[FolderSyncFileRecord],
-) -> Result<Vec<LocalFileInfo>, String> {
+) -> Result<LocalScan, String> {
     let local_root = expand_user_path(&rule.local_path);
-    if rule.direction != SyncDirection::RemoteToLocal && !known_records.is_empty() {
+    let guarded = rule.direction != SyncDirection::RemoteToLocal
+        && known_records
+            .iter()
+            .any(|known| !is_excluded_path(&known.relative_path, &rule.exclude_patterns));
+    if guarded {
         if let Some(problem) = local_root_problem(&local_root) {
             return Err(problem);
         }
     }
-    Ok(scan_local_directory(&local_root, &rule.exclude_patterns))
+    let scan = scan_local_directory_reporting_gaps(&local_root, &rule.exclude_patterns);
+    if guarded && scan.files.is_empty() {
+        return Err(format!(
+            "Local folder is empty: {}. Sync resumes when files are back.",
+            local_root.display()
+        ));
+    }
+    Ok(scan)
+}
+
+/// Whether `path` lies in a part of the local folder the scan couldn't read.
+fn under_unreadable(path: &str, unreadable: &[String]) -> bool {
+    unreadable.iter().any(|gap| {
+        gap.is_empty()
+            || path == gap
+            || path
+                .strip_prefix(gap.as_str())
+                .is_some_and(|rest| rest.starts_with('/'))
+    })
+}
+
+/// What a sync pass will do, and the remote deletes it held back because
+/// their local files sit where the scan couldn't read.
+pub(crate) struct PlannedFolderSync {
+    pub(crate) diff: FolderSyncDiffRecord,
+    pub(crate) held_back: Vec<String>,
+    pub(crate) unreadable: Vec<String>,
+}
+
+/// The rule's error line for held-back deletes, or `None` when there were none.
+pub(crate) fn held_back_message(held_back: &[String], unreadable: &[String]) -> Option<String> {
+    if held_back.is_empty() {
+        return None;
+    }
+    let count = held_back.len();
+    let files = if count == 1 { "file" } else { "files" };
+    if unreadable.iter().any(String::is_empty) {
+        return Some(format!(
+            "Kept {count} {files} in the bucket because the local folder couldn't be read."
+        ));
+    }
+    Some(format!(
+        "Kept {count} {files} in the bucket because these local folders couldn't be read: {}.",
+        unreadable.join(", ")
+    ))
 }
 
 /// Whether starting a rule creates its missing local folder: only for a new
@@ -940,30 +994,37 @@ pub(crate) async fn generate_folder_sync_diff_for_rule(
     rule: &FolderSyncRuleRecord,
     client: &S3Client,
     known_records: &[FolderSyncFileRecord],
-) -> Result<FolderSyncDiffRecord, String> {
+) -> Result<PlannedFolderSync, String> {
     // Before contacting the bucket: nothing is planned against a missing folder.
-    let local_files = scan_local_root_for_rule(rule, known_records)?;
+    let local_scan = scan_local_root_for_rule(rule, known_records)?;
 
     let bucket_prefix = normalize_prefix(&rule.bucket_prefix);
     let remote_objects = s3_list_all_objects(client, &rule.bucket, &bucket_prefix).await?;
 
     Ok(plan_folder_sync_diff(
         rule,
-        local_files,
+        local_scan,
         remote_objects,
         known_records,
     ))
 }
 
 /// The actions that bring a rule's local files, remote objects and known
-/// records back in sync.
+/// records back in sync. A remote delete for a file in a part of the local
+/// folder the scan couldn't read is held back instead: the file is unknown,
+/// not deleted.
 pub(crate) fn plan_folder_sync_diff(
     rule: &FolderSyncRuleRecord,
-    local_files: Vec<LocalFileInfo>,
+    local_scan: LocalScan,
     remote_objects: Vec<RemoteObject>,
     known_records: &[FolderSyncFileRecord],
-) -> FolderSyncDiffRecord {
+) -> PlannedFolderSync {
     let bucket_prefix = normalize_prefix(&rule.bucket_prefix);
+    let LocalScan {
+        files: local_files,
+        unreadable,
+    } = local_scan;
+    let mut held_back = Vec::new();
 
     let mut local_map: HashMap<String, LocalFileInfo> = HashMap::new();
     for local in local_files {
@@ -1044,6 +1105,10 @@ pub(crate) fn plan_folder_sync_diff(
             diff.unchanged += 1;
             continue;
         };
+        if action == "delete-remote" && under_unreadable(&path, &unreadable) {
+            held_back.push(path);
+            continue;
+        }
 
         let entry = FolderSyncDiffEntryRecord {
             relative_path: path.clone(),
@@ -1065,7 +1130,11 @@ pub(crate) fn plan_folder_sync_diff(
         }
     }
 
-    diff
+    PlannedFolderSync {
+        diff,
+        held_back,
+        unreadable,
+    }
 }
 
 pub(crate) fn emit_folder_sync_status_event(app: &AppHandle, status: &FolderSyncStateRecord) {
@@ -1301,17 +1370,17 @@ mod tests {
 
         for direction in SYNCING_DIRECTIONS {
             let rule = rule(&root.0, direction);
-            let files = scan_local_root_for_rule(&rule, &records).unwrap();
-            let diff = plan_folder_sync_diff(&rule, files, remotes.clone(), &records);
-            assert!(diff.delete_remote.is_empty());
-            assert_eq!(diff.unchanged, 2);
+            let scan = scan_local_root_for_rule(&rule, &records).unwrap();
+            let plan = plan_folder_sync_diff(&rule, scan, remotes.clone(), &records);
+            assert!(plan.diff.delete_remote.is_empty());
+            assert_eq!(plan.diff.unchanged, 2);
         }
 
         // A file deleted from a folder that is there is still a real delete.
         fs::remove_file(root.0.join("a.txt")).unwrap();
         let rule = rule(&root.0, SyncDirection::Bidirectional);
-        let files = scan_local_root_for_rule(&rule, &records).unwrap();
-        let diff = plan_folder_sync_diff(&rule, files, remotes, &records);
+        let scan = scan_local_root_for_rule(&rule, &records).unwrap();
+        let diff = plan_folder_sync_diff(&rule, scan, remotes, &records).diff;
         let deleted: Vec<&str> = diff
             .delete_remote
             .iter()
@@ -1326,9 +1395,9 @@ mod tests {
         let root = parent.0.join("missing");
         let (records, remotes) = synced_pair();
         let rule = rule(&root, SyncDirection::RemoteToLocal);
-        let files = scan_local_root_for_rule(&rule, &records).unwrap();
-        assert!(files.is_empty());
-        let diff = plan_folder_sync_diff(&rule, files, remotes, &records);
+        let scan = scan_local_root_for_rule(&rule, &records).unwrap();
+        assert!(scan.files.is_empty());
+        let diff = plan_folder_sync_diff(&rule, scan, remotes, &records).diff;
         assert!(diff.delete_remote.is_empty());
         let downloads: Vec<&str> = diff
             .downloads
@@ -1344,7 +1413,7 @@ mod tests {
         let root = parent.0.join("not-yet");
         for direction in SYNCING_DIRECTIONS {
             let rule = rule(&root, direction);
-            assert!(scan_local_root_for_rule(&rule, &[]).unwrap().is_empty());
+            assert!(scan_local_root_for_rule(&rule, &[]).unwrap().files.is_empty());
         }
     }
 
@@ -1362,5 +1431,164 @@ mod tests {
             &missing,
             false
         ));
+    }
+
+    fn file(path: &str, size: i64) -> LocalFileInfo {
+        LocalFileInfo { relative_path: path.into(), size, mtime_ms: size }
+    }
+
+    fn deleted_remotely(plan: &PlannedFolderSync) -> Vec<&str> {
+        plan.diff
+            .delete_remote
+            .iter()
+            .map(|entry| entry.relative_path.as_str())
+            .collect()
+    }
+
+    #[test]
+    fn an_empty_root_with_records_plans_nothing() {
+        let root = TempRoot::new("empty");
+        let (records, _) = synced_pair();
+        for direction in SYNCING_DIRECTIONS {
+            let err = scan_local_root_for_rule(&rule(&root.0, direction), &records).unwrap_err();
+            assert_eq!(
+                err,
+                format!(
+                    "Local folder is empty: {}. Sync resumes when files are back.",
+                    root.0.display()
+                )
+            );
+        }
+    }
+
+    #[test]
+    fn an_empty_root_is_fine_without_records_or_for_remote_to_local() {
+        let root = TempRoot::new("empty-ok");
+        for direction in SYNCING_DIRECTIONS {
+            assert!(scan_local_root_for_rule(&rule(&root.0, direction), &[]).is_ok());
+        }
+        let (records, _) = synced_pair();
+        assert!(
+            scan_local_root_for_rule(&rule(&root.0, SyncDirection::RemoteToLocal), &records)
+                .is_ok()
+        );
+    }
+
+    #[test]
+    fn an_empty_root_whose_records_are_all_excluded_is_fine() {
+        let root = TempRoot::new("excluded");
+        let (records, _) = synced_pair();
+        let mut rule = rule(&root.0, SyncDirection::Bidirectional);
+        rule.exclude_patterns = vec!["*.txt".into()];
+        assert!(scan_local_root_for_rule(&rule, &records).is_ok());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn an_unreadable_subfolder_holds_back_only_its_deletes() {
+        use std::os::unix::fs::PermissionsExt;
+        let root = TempRoot::new("subfolder");
+        fs::write(root.0.join("a.txt"), b"1").unwrap();
+        fs::create_dir_all(root.0.join("locked")).unwrap();
+        fs::write(root.0.join("locked/b.txt"), b"22").unwrap();
+        fs::create_dir_all(root.0.join("lost+found")).unwrap();
+        let local = scan_local_directory(&root.0, &[]);
+        let mut records: Vec<FolderSyncFileRecord> = local
+            .iter()
+            .map(|file| known(&file.relative_path, file))
+            .collect();
+        // c.txt was deleted locally on purpose: that delete still goes ahead.
+        records.push(known("c.txt", &file("c.txt", 3)));
+        let remotes = vec![
+            remote("a.txt", 1),
+            remote("locked/b.txt", 2),
+            remote("c.txt", 3),
+        ];
+
+        for dir in ["locked", "lost+found"] {
+            fs::set_permissions(root.0.join(dir), fs::Permissions::from_mode(0o000)).unwrap();
+        }
+        let readable_anyway = fs::read_dir(root.0.join("locked")).is_ok(); // running as root
+        let rule = rule(&root.0, SyncDirection::Bidirectional);
+        let scan = scan_local_root_for_rule(&rule, &records);
+        for dir in ["locked", "lost+found"] {
+            fs::set_permissions(root.0.join(dir), fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        if readable_anyway {
+            return;
+        }
+
+        let scan = scan.unwrap();
+        let mut unreadable = scan.unreadable.clone();
+        unreadable.sort();
+        assert_eq!(unreadable, ["locked", "lost+found"]);
+        let plan = plan_folder_sync_diff(&rule, scan, remotes, &records);
+        assert_eq!(deleted_remotely(&plan), ["c.txt"]);
+        assert_eq!(plan.held_back, ["locked/b.txt"]);
+        assert_eq!(plan.diff.unchanged, 1);
+    }
+
+    #[test]
+    fn a_path_that_vanished_mid_scan_holds_back_its_delete() {
+        // WalkDir reports an entry that vanishes mid-scan as an error at its
+        // path; the scan passes that path on as unreadable.
+        let rule = rule(Path::new("/unused"), SyncDirection::LocalToRemote);
+        let records = vec![
+            known("dir/gone.txt", &file("dir/gone.txt", 1)),
+            known("dir/sub/x.txt", &file("dir/sub/x.txt", 2)),
+            known("dir/kept.txt", &file("dir/kept.txt", 3)),
+        ];
+        let remotes = vec![
+            remote("dir/gone.txt", 1),
+            remote("dir/sub/x.txt", 2),
+            remote("dir/kept.txt", 3),
+        ];
+        let scan = LocalScan {
+            files: Vec::new(),
+            unreadable: vec!["dir/gone.txt".into(), "dir/sub".into()],
+        };
+        let plan = plan_folder_sync_diff(&rule, scan, remotes, &records);
+        assert_eq!(deleted_remotely(&plan), ["dir/kept.txt"]);
+        assert_eq!(plan.held_back, ["dir/gone.txt", "dir/sub/x.txt"]);
+    }
+
+    #[test]
+    fn a_root_that_vanished_mid_scan_holds_back_every_delete() {
+        let rule = rule(Path::new("/unused"), SyncDirection::Bidirectional);
+        let (records, remotes) = synced_pair();
+        let scan = LocalScan { files: Vec::new(), unreadable: vec![String::new()] };
+        let plan = plan_folder_sync_diff(&rule, scan, remotes, &records);
+        assert!(plan.diff.delete_remote.is_empty());
+        assert_eq!(plan.held_back, ["a.txt", "dir/b.txt"]);
+    }
+
+    #[test]
+    fn a_prefix_that_only_looks_like_a_folder_is_not_held_back() {
+        let rule = rule(Path::new("/unused"), SyncDirection::Bidirectional);
+        let records = vec![known("dir2/x.txt", &file("dir2/x.txt", 1))];
+        let scan = LocalScan { files: vec![file("keep.txt", 9)], unreadable: vec!["dir".into()] };
+        let plan = plan_folder_sync_diff(&rule, scan, vec![remote("dir2/x.txt", 1)], &records);
+        assert_eq!(deleted_remotely(&plan), ["dir2/x.txt"]);
+        assert!(plan.held_back.is_empty());
+    }
+
+    #[test]
+    fn the_held_back_message_names_the_folders() {
+        assert_eq!(held_back_message(&[], &[]), None);
+        assert_eq!(
+            held_back_message(
+                &["locked/b.txt".into(), "locked/c.txt".into()],
+                &["locked".into(), "lost+found".into()]
+            )
+            .as_deref(),
+            Some(
+                "Kept 2 files in the bucket because these local folders couldn't be read: \
+                 locked, lost+found."
+            )
+        );
+        assert_eq!(
+            held_back_message(&["a.txt".into()], &[String::new()]).as_deref(),
+            Some("Kept 1 file in the bucket because the local folder couldn't be read.")
+        );
     }
 }

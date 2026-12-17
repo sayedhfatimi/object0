@@ -280,17 +280,48 @@ pub(crate) fn file_mtime_millis(path: &Path) -> Option<i64> {
         .map(|d| d.as_millis() as i64)
 }
 
+/// A local folder scan, with the paths it couldn't read.
+#[derive(Debug)]
+pub(crate) struct LocalScan {
+    pub(crate) files: Vec<LocalFileInfo>,
+    /// Relative paths the walk failed on, sorted: a subfolder it couldn't
+    /// read, an entry that vanished mid-scan, or "" for the folder itself.
+    /// Files under them are unknown, not deleted.
+    pub(crate) unreadable: Vec<String>,
+}
+
+#[cfg(test)]
 pub(crate) fn scan_local_directory(local_path: &Path, exclude_patterns: &[String]) -> Vec<LocalFileInfo> {
-    let mut files = Vec::new();
+    scan_local_directory_reporting_gaps(local_path, exclude_patterns).files
+}
+
+pub(crate) fn scan_local_directory_reporting_gaps(
+    local_path: &Path,
+    exclude_patterns: &[String],
+) -> LocalScan {
+    let mut scan = LocalScan {
+        files: Vec::new(),
+        unreadable: Vec::new(),
+    };
     if !local_path.exists() {
-        return files;
+        return scan;
     }
 
-    for entry in WalkDir::new(local_path)
-        .follow_links(false)
-        .into_iter()
-        .filter_map(Result::ok)
-    {
+    for entry in WalkDir::new(local_path).follow_links(false) {
+        let entry = match entry {
+            Ok(entry) => entry,
+            Err(err) => {
+                let relative = err
+                    .path()
+                    .and_then(|path| path.strip_prefix(local_path).ok())
+                    .map(normalize_slashes)
+                    .unwrap_or_default();
+                if relative.is_empty() || !is_excluded_path(&relative, exclude_patterns) {
+                    scan.unreadable.push(relative);
+                }
+                continue;
+            }
+        };
         if !entry.file_type().is_file() {
             continue;
         }
@@ -308,14 +339,16 @@ pub(crate) fn scan_local_directory(local_path: &Path, exclude_patterns: &[String
         // acceptable "treat as changed" fallback for change detection here.
         let mtime_ms = file_mtime_millis(entry.path()).unwrap_or(0);
 
-        files.push(LocalFileInfo {
+        scan.files.push(LocalFileInfo {
             relative_path,
             size,
             mtime_ms,
         });
     }
 
-    files
+    scan.unreadable.sort();
+    scan.unreadable.dedup();
+    scan
 }
 
 pub(crate) fn parse_iso_millis(value: &str) -> Option<i64> {

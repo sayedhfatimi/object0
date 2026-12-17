@@ -1407,7 +1407,9 @@ pub(crate) async fn rpc_request(
             let profile = profile_for_id(&state, &rule.profile_id)?;
             let client = to_s3_client(&profile)?;
             let known_records = load_folder_sync_file_records(&rule.id);
-            let diff = generate_folder_sync_diff_for_rule(&rule, &client, &known_records).await?;
+            let diff = generate_folder_sync_diff_for_rule(&rule, &client, &known_records)
+                .await?
+                .diff;
             Ok(json!(diff))
         }
         RpcMethod::FolderSyncPickFolder => {
