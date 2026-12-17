@@ -129,9 +129,43 @@ describe("ModalDialog", () => {
     );
   }
 
+  const settle = () =>
+    act(async () => {
+      await new Promise((r) => setTimeout(r, 60));
+    });
+
   it("focuses its first field on open, not the close button", async () => {
     await render(<Harness onClose={() => {}} />);
+    await settle();
     expect(document.activeElement).toBe(q('input[aria-label="Name"]'));
+  });
+
+  it("focuses its first field when opened later, too", async () => {
+    let show: (open: boolean) => void = () => {};
+    function Later() {
+      const [open, setOpen] = useState(false);
+      show = setOpen;
+      return (
+        <ModalDialog open={open} onClose={() => setOpen(false)} title="Edit">
+          <Input aria-label="Later" />
+        </ModalDialog>
+      );
+    }
+    await render(<Later />);
+    await act(async () => show(true));
+    await settle();
+    expect(document.activeElement).toBe(q('input[aria-label="Later"]'));
+  });
+
+  it("lets an autoFocus field win", async () => {
+    await render(
+      <ModalDialog open onClose={() => {}} title="Edit">
+        <Input aria-label="First" />
+        <Input aria-label="Second" autoFocus />
+      </ModalDialog>,
+    );
+    await settle();
+    expect(document.activeElement).toBe(q('input[aria-label="Second"]'));
   });
 
   it("links its description", async () => {
@@ -174,6 +208,9 @@ describe("ConfirmDialog", () => {
       />,
     );
     expect(q("[role=alertdialog]")).toBeTruthy();
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 60));
+    });
     expect(document.activeElement?.textContent).toBe("Cancel");
     const confirm = [...document.body.querySelectorAll("button")].find(
       (b) => b.textContent === "Delete",

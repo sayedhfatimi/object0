@@ -1,8 +1,9 @@
 import { Check, SearchLg } from "@untitledui/icons";
 import { Command as CommandPrimitive } from "cmdk";
-import { type ComponentProps, type ReactNode, useId } from "react";
+import { type ComponentProps, type ReactNode, useId, useRef } from "react";
 import { Dialog, Heading, Modal, ModalOverlay } from "react-aria-components";
 import { cn } from "@/lib/utils";
+import { useInitialFocus } from "./useInitialFocus";
 
 /*
  * cmdk, kept for its filtering and keyboard model (no Untitled UI equivalent
@@ -74,10 +75,21 @@ export function CommandDialog({
           <p id={descriptionId} className="sr-only">
             {description}
           </p>
-          {children}
+          <CommandDialogBody>{children}</CommandDialogBody>
         </Dialog>
       </Modal>
     </ModalOverlay>
+  );
+}
+
+/** Focuses the search box on open (react-aria would focus the dialog). */
+function CommandDialogBody({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useInitialFocus(ref);
+  return (
+    <div ref={ref} className="contents">
+      {children}
+    </div>
   );
 }
 
