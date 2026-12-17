@@ -1,4 +1,4 @@
-// Vendored from Untitled UI React (MIT); see components/base/LICENSE.
+// Vendored from Untitled UI React (MIT); see THIRD_PARTY_NOTICES.md.
 import { extendTailwindMerge } from "tailwind-merge";
 
 const twMerge = extendTailwindMerge({

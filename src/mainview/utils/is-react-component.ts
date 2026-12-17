@@ -1,4 +1,4 @@
-// Vendored from Untitled UI React (MIT); see components/base/LICENSE.
+// Vendored from Untitled UI React (MIT); see THIRD_PARTY_NOTICES.md.
 import type React from "react";
 
 // Below the import on purpose: the shadcn CLI drops comments that come before a file's first
