@@ -658,10 +658,14 @@ mod download_name_tests {
 
     #[test]
     fn the_running_os_uses_its_own_rule() {
-        assert_eq!(
-            safe_download_file_name("a/CON"),
-            safe_download_file_name_for("a/CON", cfg!(windows))
-        );
+        // Literal expectations per OS, so the test can fail on either.
+        let (device, colon) = if cfg!(windows) {
+            ("_CON", "a_b.txt")
+        } else {
+            ("CON", "a:b.txt")
+        };
+        assert_eq!(safe_download_file_name("x/CON"), device);
+        assert_eq!(safe_download_file_name("x/a:b.txt"), colon);
         assert_eq!(
             download_destination(Path::new("dl"), "x/..\\..\\y.txt"),
             Path::new("dl").join("y.txt")
@@ -921,9 +925,19 @@ mod folder_download_tests {
 
     #[test]
     fn the_running_os_uses_its_own_rule() {
+        // Literal expectations per OS, so the test can fail on either.
+        let (device, colon) = if cfg!(windows) {
+            ("_NUL", "a_b")
+        } else {
+            ("NUL", "a:b")
+        };
         assert_eq!(
-            folder_download_destination(Path::new("dl"), "p/", "a/NUL"),
-            folder_download_destination_for(Path::new("dl"), "p/", "a/NUL", cfg!(windows))
+            folder_download_destination(Path::new("dl"), "p/", "x/NUL"),
+            Some(Path::new("dl").join("p").join("x").join(device))
+        );
+        assert_eq!(
+            folder_download_destination(Path::new("dl"), "p/", "x/a:b"),
+            Some(Path::new("dl").join("p").join("x").join(colon))
         );
     }
 }
