@@ -41,7 +41,11 @@ pub(crate) async fn s3_list_all_objects(
         }
 
         if output.is_truncated().unwrap_or(false) {
-            continuation_token = output.next_continuation_token().map(str::to_string);
+            // Without a token the next request would start over from the top.
+            let Some(token) = output.next_continuation_token() else {
+                return Err("the listing was cut short without a way to continue".to_string());
+            };
+            continuation_token = Some(token.to_string());
         } else {
             break;
         }

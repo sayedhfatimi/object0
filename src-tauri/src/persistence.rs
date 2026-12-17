@@ -159,11 +159,23 @@ pub(crate) fn remove_folder_sync_file_record(rule_id: &str, relative_path: &str)
     save_folder_sync_file_records(rule_id, &records)
 }
 
+static FOLDER_SYNC_RULES_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+/// Held across every load-modify-save of the rules file, so a pass recording
+/// its result can't write an older copy of a rule over an edit, nor the
+/// other way round.
+pub(crate) fn lock_folder_sync_rules() -> std::sync::MutexGuard<'static, ()> {
+    FOLDER_SYNC_RULES_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
 pub(crate) fn update_folder_sync_rule_result(
     rule_id: &str,
     sync_status: Option<&str>,
     sync_error: Option<&str>,
 ) -> Result<(), String> {
+    let _rules_lock = lock_folder_sync_rules();
     let mut rules = load_folder_sync_rules_records();
     let Some(rule) = rules.iter_mut().find(|rule| rule.id == rule_id) else {
         return Ok(());
