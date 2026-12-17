@@ -1,24 +1,9 @@
 import type { ProfileInfo } from "@shared/profile.types";
 import { PROVIDER_ENDPOINTS, PROVIDER_REGIONS } from "@shared/profile.types";
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Button } from "@/components/app/Button";
+import { Input, Label, Select } from "@/components/app/Controls";
+import { ModalDialog } from "@/components/app/Overlay";
 import { PROVIDERS } from "@/lib/constants";
 import { IconSpinner } from "@/lib/icons";
 import { rpcCall } from "@/lib/rpc-client";
@@ -167,204 +152,14 @@ export function ProfileForm({ open, onClose, editProfile }: ProfileFormProps) {
   };
 
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>
-            {isEditing ? "Edit Profile" : "Add Profile"}
-          </DialogTitle>
-          <DialogDescription>
-            Connect an S3-compatible bucket by entering its provider and
-            credentials.
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="space-y-4">
-          {/* Name */}
-          <div className="space-y-1.5">
-            <Label htmlFor="pf-name" className="text-xs">
-              Profile Name
-            </Label>
-            <Input
-              id="pf-name"
-              className="h-8 text-sm"
-              placeholder="My AWS Account"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
-            <p className="text-xs text-muted-foreground/50">
-              A friendly name to identify this connection
-            </p>
-          </div>
-
-          {/* ── Connection ── */}
-          <div className="space-y-3 rounded-lg border border-border/60 p-3">
-            <p className="font-semibold text-[11px] text-foreground/50 uppercase tracking-wider">
-              Connection
-            </p>
-
-            {/* Provider */}
-            <div className="space-y-1.5">
-              <Label htmlFor="pf-provider" className="text-xs">
-                Provider
-              </Label>
-              <Select
-                value={provider}
-                onValueChange={(v) => handleProviderChange(v as Provider)}
-              >
-                <SelectTrigger id="pf-provider" className="h-8 w-full text-sm">
-                  <SelectValue>
-                    {(value) =>
-                      PROVIDERS.find((p) => p.value === value)?.label ??
-                      (value as string)
-                    }
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  {PROVIDERS.map((p) => (
-                    <SelectItem key={p.value} value={p.value}>
-                      {p.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            {/* Endpoint (conditional) */}
-            {needsEndpoint && (
-              <div className="space-y-1.5">
-                <Label htmlFor="pf-endpoint" className="text-xs">
-                  Endpoint URL
-                </Label>
-                <Input
-                  id="pf-endpoint"
-                  className="h-8 font-mono text-sm"
-                  placeholder="https://..."
-                  value={endpoint}
-                  onChange={(e) => setEndpoint(e.target.value)}
-                />
-                {hints?.endpoint && (
-                  <p className="text-xs text-muted-foreground/50">
-                    {hints.endpoint}
-                  </p>
-                )}
-              </div>
-            )}
-
-            {/* Region + Default Bucket */}
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label htmlFor="pf-region" className="text-xs">
-                  Region
-                </Label>
-                <Input
-                  id="pf-region"
-                  className="h-8 text-sm"
-                  placeholder="us-east-1"
-                  value={region}
-                  onChange={(e) => setRegion(e.target.value)}
-                />
-                {hints?.region && (
-                  <p className="text-xs text-muted-foreground/50">
-                    {hints.region}
-                  </p>
-                )}
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="pf-default-bucket" className="text-xs">
-                  Default Bucket{" "}
-                  <span className="font-normal opacity-40">optional</span>
-                </Label>
-                <Input
-                  id="pf-default-bucket"
-                  className="h-8 text-sm"
-                  placeholder="my-bucket"
-                  value={defaultBucket}
-                  onChange={(e) => setDefaultBucket(e.target.value)}
-                />
-                <p className="text-xs text-muted-foreground/50">
-                  {provider === "r2"
-                    ? "Required for R2 tokens scoped to a specific bucket"
-                    : "Bucket to select by default"}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          {/* ── Credentials ── */}
-          <div className="space-y-3 rounded-lg border border-border/60 p-3">
-            <p className="font-semibold text-[11px] text-foreground/50 uppercase tracking-wider">
-              Credentials
-            </p>
-
-            {/* Access Key */}
-            <div className="space-y-1.5">
-              <Label htmlFor="pf-access-key" className="text-xs">
-                Access Key ID
-              </Label>
-              <Input
-                id="pf-access-key"
-                className="h-8 font-mono text-sm"
-                placeholder={isEditing ? "Enter new key to change" : "AKIA..."}
-                value={accessKeyId}
-                onChange={(e) => setAccessKeyId(e.target.value)}
-              />
-              {hints?.accessKey && (
-                <p className="text-xs text-muted-foreground/50">
-                  {hints.accessKey}
-                </p>
-              )}
-              {isEditing && (
-                <p className="text-xs text-muted-foreground/50">
-                  Leave blank to keep the current value
-                </p>
-              )}
-            </div>
-
-            {/* Secret Key */}
-            <div className="space-y-1.5">
-              <Label htmlFor="pf-secret-key" className="text-xs">
-                Secret Access Key
-              </Label>
-              <Input
-                id="pf-secret-key"
-                type="password"
-                className="h-8 font-mono text-sm"
-                placeholder={
-                  isEditing ? "Enter new secret to change" : "••••••••"
-                }
-                value={secretAccessKey}
-                onChange={(e) => setSecretAccessKey(e.target.value)}
-              />
-              {hints?.secretKey && (
-                <p className="text-xs text-muted-foreground/50">
-                  {hints.secretKey}
-                </p>
-              )}
-              {isEditing && (
-                <p className="text-xs text-muted-foreground/50">
-                  Leave blank to keep the current value
-                </p>
-              )}
-            </div>
-          </div>
-
-          {/* Test result */}
-          {testResult && (
-            <div
-              className={`rounded-lg border p-2 text-xs ${
-                testResult.ok
-                  ? "border-success/30 bg-success/10 text-success"
-                  : "border-destructive/30 bg-destructive/10 text-destructive"
-              }`}
-            >
-              {testResult.msg}
-            </div>
-          )}
-        </div>
-
-        <DialogFooter>
+    <ModalDialog
+      open={open}
+      onClose={onClose}
+      title={isEditing ? "Edit Profile" : "Add Profile"}
+      description="Connect an S3-compatible bucket by entering its provider and credentials."
+      widthClass="max-w-lg"
+      footer={
+        <>
           <Button
             type="button"
             variant="outline"
@@ -396,8 +191,185 @@ export function ProfileForm({ open, onClose, editProfile }: ProfileFormProps) {
               "Save"
             )}
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        {/* Name */}
+        <div className="space-y-1.5">
+          <Label htmlFor="pf-name" className="text-xs">
+            Profile Name
+          </Label>
+          <Input
+            id="pf-name"
+            className="h-8 text-sm"
+            placeholder="My AWS Account"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+          <p className="text-xs text-muted-foreground/50">
+            A friendly name to identify this connection
+          </p>
+        </div>
+
+        {/* ── Connection ── */}
+        <div className="space-y-3 rounded-lg border border-border/60 p-3">
+          <p className="font-semibold text-[11px] text-foreground/50 uppercase tracking-wider">
+            Connection
+          </p>
+
+          {/* Provider */}
+          <div className="space-y-1.5">
+            <Label htmlFor="pf-provider" className="text-xs">
+              Provider
+            </Label>
+            <Select
+              id="pf-provider"
+              aria-label="Provider"
+              value={provider}
+              onValueChange={(v) => handleProviderChange(v as Provider)}
+              className="w-full"
+              triggerClassName="h-8 text-sm"
+              options={PROVIDERS.map((p) => ({
+                value: p.value,
+                label: p.label,
+              }))}
+            />
+          </div>
+
+          {/* Endpoint (conditional) */}
+          {needsEndpoint && (
+            <div className="space-y-1.5">
+              <Label htmlFor="pf-endpoint" className="text-xs">
+                Endpoint URL
+              </Label>
+              <Input
+                id="pf-endpoint"
+                className="h-8 font-mono text-sm"
+                placeholder="https://..."
+                value={endpoint}
+                onChange={(e) => setEndpoint(e.target.value)}
+              />
+              {hints?.endpoint && (
+                <p className="text-xs text-muted-foreground/50">
+                  {hints.endpoint}
+                </p>
+              )}
+            </div>
+          )}
+
+          {/* Region + Default Bucket */}
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="pf-region" className="text-xs">
+                Region
+              </Label>
+              <Input
+                id="pf-region"
+                className="h-8 text-sm"
+                placeholder="us-east-1"
+                value={region}
+                onChange={(e) => setRegion(e.target.value)}
+              />
+              {hints?.region && (
+                <p className="text-xs text-muted-foreground/50">
+                  {hints.region}
+                </p>
+              )}
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="pf-default-bucket" className="text-xs">
+                Default Bucket{" "}
+                <span className="font-normal opacity-40">optional</span>
+              </Label>
+              <Input
+                id="pf-default-bucket"
+                className="h-8 text-sm"
+                placeholder="my-bucket"
+                value={defaultBucket}
+                onChange={(e) => setDefaultBucket(e.target.value)}
+              />
+              <p className="text-xs text-muted-foreground/50">
+                {provider === "r2"
+                  ? "Required for R2 tokens scoped to a specific bucket"
+                  : "Bucket to select by default"}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* ── Credentials ── */}
+        <div className="space-y-3 rounded-lg border border-border/60 p-3">
+          <p className="font-semibold text-[11px] text-foreground/50 uppercase tracking-wider">
+            Credentials
+          </p>
+
+          {/* Access Key */}
+          <div className="space-y-1.5">
+            <Label htmlFor="pf-access-key" className="text-xs">
+              Access Key ID
+            </Label>
+            <Input
+              id="pf-access-key"
+              className="h-8 font-mono text-sm"
+              placeholder={isEditing ? "Enter new key to change" : "AKIA..."}
+              value={accessKeyId}
+              onChange={(e) => setAccessKeyId(e.target.value)}
+            />
+            {hints?.accessKey && (
+              <p className="text-xs text-muted-foreground/50">
+                {hints.accessKey}
+              </p>
+            )}
+            {isEditing && (
+              <p className="text-xs text-muted-foreground/50">
+                Leave blank to keep the current value
+              </p>
+            )}
+          </div>
+
+          {/* Secret Key */}
+          <div className="space-y-1.5">
+            <Label htmlFor="pf-secret-key" className="text-xs">
+              Secret Access Key
+            </Label>
+            <Input
+              id="pf-secret-key"
+              type="password"
+              className="h-8 font-mono text-sm"
+              placeholder={
+                isEditing ? "Enter new secret to change" : "••••••••"
+              }
+              value={secretAccessKey}
+              onChange={(e) => setSecretAccessKey(e.target.value)}
+            />
+            {hints?.secretKey && (
+              <p className="text-xs text-muted-foreground/50">
+                {hints.secretKey}
+              </p>
+            )}
+            {isEditing && (
+              <p className="text-xs text-muted-foreground/50">
+                Leave blank to keep the current value
+              </p>
+            )}
+          </div>
+        </div>
+
+        {/* Test result */}
+        {testResult && (
+          <div
+            className={`rounded-lg border p-2 text-xs ${
+              testResult.ok
+                ? "border-success/30 bg-success/10 text-success"
+                : "border-destructive/30 bg-destructive/10 text-destructive"
+            }`}
+          >
+            {testResult.msg}
+          </div>
+        )}
+      </div>
+    </ModalDialog>
   );
 }

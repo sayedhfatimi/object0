@@ -1,16 +1,14 @@
 import type React from "react";
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/app/Button";
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+} from "@/components/app/Card";
+import { Checkbox, Input, Label } from "@/components/app/Controls";
 import { IconSpinner, IconVault } from "@/lib/icons";
 import { useVaultStore } from "@/stores";
 
@@ -92,19 +90,12 @@ export function SetupScreen() {
               />
             </div>
 
-            <div className="flex items-center gap-3">
-              <Checkbox
-                id="setup-remember"
-                checked={remember}
-                onCheckedChange={(v) => setRemember(!!v)}
-              />
-              <Label
-                htmlFor="setup-remember"
-                className="text-sm font-normal cursor-pointer"
-              >
-                Remember in OS keychain
-              </Label>
-            </div>
+            <Checkbox
+              id="setup-remember"
+              checked={remember}
+              onCheckedChange={setRemember}
+              label="Remember in OS keychain"
+            />
 
             {error && <p className="text-sm text-destructive">{error}</p>}
 

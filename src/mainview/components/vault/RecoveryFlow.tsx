@@ -1,16 +1,15 @@
 import type React from "react";
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/app/Button";
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+} from "@/components/app/Card";
+import { Input, Label } from "@/components/app/Controls";
+import { Tabs } from "@/components/application/tabs/tabs";
 import {
   IconArrowLeft,
   IconKey,
@@ -79,20 +78,25 @@ export function RecoveryFlow({ onBack }: RecoveryFlowProps) {
 
         <CardContent className="space-y-4">
           {/* Tab selector */}
-          <Tabs value={tab} onValueChange={(v) => switchTab(v as RecoveryTab)}>
-            <TabsList className="w-full">
-              <TabsTrigger value="recovery-key" className="flex-1">
-                <IconKey className="size-4 mr-1.5" />
+          <Tabs
+            selectedKey={tab}
+            onSelectionChange={(key) => switchTab(key as RecoveryTab)}
+          >
+            <Tabs.List
+              type="button-border"
+              fullWidth
+              aria-label="Recovery mode"
+            >
+              <Tabs.Item id="recovery-key" icon={IconKey}>
                 Recovery Key
-              </TabsTrigger>
-              <TabsTrigger value="reset" className="flex-1">
-                <IconTrashCan className="size-4 mr-1.5" />
+              </Tabs.Item>
+              <Tabs.Item id="reset" icon={IconTrashCan}>
                 Reset
-              </TabsTrigger>
-            </TabsList>
+              </Tabs.Item>
+            </Tabs.List>
 
             {/* Recovery key tab */}
-            <TabsContent value="recovery-key" className="space-y-4 mt-4">
+            <Tabs.Panel id="recovery-key" className="space-y-4 mt-4">
               <div className="rounded-lg bg-muted p-4">
                 <h3 className="mb-2 font-semibold text-sm flex items-center gap-2">
                   <IconKey className="size-4 text-warning" />
@@ -143,10 +147,10 @@ export function RecoveryFlow({ onBack }: RecoveryFlowProps) {
                   )}
                 </Button>
               </form>
-            </TabsContent>
+            </Tabs.Panel>
 
             {/* Reset tab */}
-            <TabsContent value="reset" className="space-y-4 mt-4">
+            <Tabs.Panel id="reset" className="space-y-4 mt-4">
               <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-4">
                 <h3 className="mb-2 font-semibold text-destructive text-sm flex items-center gap-2">
                   <IconTriangleExclamation className="size-4" />
@@ -164,7 +168,7 @@ export function RecoveryFlow({ onBack }: RecoveryFlowProps) {
                 <Input
                   id="confirm-delete"
                   type="text"
-                  className="border-destructive/50 focus-visible:ring-destructive/50"
+                  className="ring-error_subtle focus:ring-error"
                   placeholder="DELETE"
                   value={confirmText}
                   onChange={(e) => {
@@ -192,7 +196,7 @@ export function RecoveryFlow({ onBack }: RecoveryFlowProps) {
                   </>
                 )}
               </Button>
-            </TabsContent>
+            </Tabs.Panel>
           </Tabs>
 
           {/* Back button */}

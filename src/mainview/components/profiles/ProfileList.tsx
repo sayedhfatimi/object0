@@ -1,12 +1,10 @@
-import { ContextMenu as ContextMenuPrimitive } from "@base-ui/react/context-menu";
 import type { ProfileInfo } from "@shared/profile.types";
 import { PROVIDER_LABELS } from "@shared/profile.types";
 import {
-  ContextMenu,
-  ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuSeparator,
-} from "@/components/ui/context-menu";
+  ContextMenuOverlay,
+  useContextMenu,
+} from "@/components/base/dropdown/context-menu";
+import { Dropdown } from "@/components/base/dropdown/dropdown";
 import {
   IconAws,
   IconCloud,
@@ -34,6 +32,8 @@ export function ProfileList({
   onEdit,
   onDelete,
 }: ProfileListProps) {
+  const menu = useContextMenu<ProfileInfo>();
+
   if (profiles.length === 0) {
     return (
       <div className="px-3 py-4 text-center text-muted-foreground/60 text-xs">
@@ -43,13 +43,13 @@ export function ProfileList({
   }
 
   return (
-    <ul className="w-full px-0">
-      {profiles.map((p) => (
-        <ContextMenu key={p.id}>
-          <ContextMenuPrimitive.Trigger
-            data-slot="context-menu-trigger"
+    <>
+      <ul className="w-full px-0">
+        {profiles.map((p) => (
+          <li
+            key={p.id}
             className="select-none w-full"
-            render={<li />}
+            {...menu.getTriggerProps(p)}
           >
             <button
               type="button"
@@ -78,19 +78,32 @@ export function ProfileList({
                 </span>
               </div>
             </button>
-          </ContextMenuPrimitive.Trigger>
-          <ContextMenuContent>
-            <ContextMenuItem onClick={() => onEdit(p)}>
-              <IconPenToSquare className="size-3.5 shrink-0" /> Edit
-            </ContextMenuItem>
-            <ContextMenuSeparator />
-            <ContextMenuItem variant="destructive" onClick={() => onDelete(p)}>
-              <IconTrashCan className="size-3.5 shrink-0" /> Delete
-            </ContextMenuItem>
-          </ContextMenuContent>
-        </ContextMenu>
-      ))}
-    </ul>
+          </li>
+        ))}
+      </ul>
+      <ContextMenuOverlay
+        isOpen={menu.isOpen}
+        onOpenChange={menu.setOpen}
+        point={menu.point}
+        anchorRef={menu.anchorRef}
+        ariaLabel="Profile actions"
+        className="w-40"
+        onAction={(key) => {
+          const profile = menu.data;
+          if (!profile) return;
+          if (key === "edit") onEdit(profile);
+          else if (key === "delete") onDelete(profile);
+        }}
+      >
+        <Dropdown.Item id="edit" icon={IconPenToSquare}>
+          Edit
+        </Dropdown.Item>
+        <Dropdown.Separator />
+        <Dropdown.Item id="delete" icon={IconTrashCan} destructive>
+          Delete
+        </Dropdown.Item>
+      </ContextMenuOverlay>
+    </>
   );
 }
 
