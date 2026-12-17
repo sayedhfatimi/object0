@@ -1,5 +1,5 @@
 import { toast as sonnerToast, Toaster } from "sonner";
-import { useThemeStore } from "@/stores";
+import { useResolvedTheme } from "@/stores";
 
 export { sonnerToast as toast };
 
@@ -8,8 +8,7 @@ export { sonnerToast as toast };
  * Mount once at the app root (e.g. in App.tsx).
  */
 export function Toast() {
-  const theme = useThemeStore((s) => s.theme);
-  const sonnerTheme = theme === "dark" ? "dark" : "light";
+  const sonnerTheme = useResolvedTheme();
 
   return (
     <Toaster

@@ -41,6 +41,7 @@ import {
   useBucketStore,
   useObjectStore,
   useProfileStore,
+  useResolvedTheme,
   useThemeStore,
   useUIStore,
   useVaultStore,
@@ -70,7 +71,7 @@ export function CommandPalette() {
   const folderSyncPanelOpen = useUIStore((s) => s.folderSyncPanelOpen);
   const setViewMode = useUIStore((s) => s.setViewMode);
   const toggleTheme = useThemeStore((s) => s.toggle);
-  const theme = useThemeStore((s) => s.theme);
+  const theme = useResolvedTheme();
   const lock = useVaultStore((s) => s.lock);
   const activeProfile = useProfileStore((s) => s.activeProfile);
   const activeProfileId = useProfileStore((s) => s.activeProfileId);

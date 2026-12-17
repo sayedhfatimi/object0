@@ -4,12 +4,58 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/png" href="/favicon-96x96.png" sizes="96x96" />
-<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-<link rel="shortcut icon" href="/favicon.ico" />
-<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
-<meta name="apple-mobile-web-app-title" content="object0" />
-<link rel="manifest" href="/site.webmanifest" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="shortcut icon" href="/favicon.ico" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-title" content="object0" />
+    <link rel="manifest" href="/site.webmanifest" />
     <title>object0</title>
+    <script>
+      (() => {
+        try {
+          // The theme store's zustand JSON (src/mainview/stores/useThemeStore.ts),
+          // read as its migrate does: "light" (and the daisyUI "light-nord")
+          // is light, anything else or nothing is dark.
+          let isDark = true;
+          let colorTheme = "valeon";
+          try {
+            const saved = JSON.parse(localStorage.getItem("object0-theme") || "null");
+            const state = saved?.state;
+            if (state) {
+              isDark = !(state.theme === "light" || state.theme === "light-nord");
+              if (typeof state.colorTheme === "string") colorTheme = state.colorTheme;
+            }
+          } catch {}
+          let background = isDark ? "#161D19" : "#F2F8F4";
+          let vars = null;
+          // A colour theme other than Valeon: apply the snapshot ThemeProvider
+          // saved (src/mainview/lib/colorThemes.ts themeSnapshot), resolving the
+          // variant as resolveVariant does: a single-variant theme shows its one.
+          try {
+            const snap = JSON.parse(localStorage.getItem("object0-theme-snapshot") || "null");
+            if (snap?.variants && snap.id === colorTheme) {
+              const { light, dark } = snap.variants;
+              const variant = light && dark ? (isDark ? dark : light) : light || dark;
+              if (variant) {
+                isDark = variant === dark;
+                background = variant.background;
+                vars = variant.vars;
+              }
+            }
+          } catch {}
+          const root = document.documentElement;
+          root.classList.toggle("dark", isDark);
+          root.classList.toggle("dark-mode", isDark);
+          if (vars) {
+            for (const name of Object.keys(vars)) {
+              root.style.setProperty(name, vars[name]);
+            }
+          }
+          root.style.colorScheme = isDark ? "dark" : "light";
+          root.style.backgroundColor = background;
+        } catch {}
+      })();
+    </script>
   </head>
 
   <body>

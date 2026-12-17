@@ -14,6 +14,7 @@ import {
   useFolderSyncStore,
   useJobStore,
   useProfileStore,
+  useResolvedTheme,
   useShareHistoryStore,
   useThemeStore,
   useUIStore,
@@ -34,7 +35,7 @@ export function TopBar() {
   const activeProfile = useProfileStore((s) => s.activeProfile);
   const bucket = useBucketStore((s) => s.selectedBucket);
   const toggleTheme = useThemeStore((s) => s.toggle);
-  const theme = useThemeStore((s) => s.theme);
+  const theme = useResolvedTheme();
   const jobPanelOpen = useUIStore((s) => s.jobPanelOpen);
   const setJobPanelOpen = useUIStore((s) => s.setJobPanelOpen);
   const jobs = useJobStore((s) => s.jobs);

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from "react";
-import { useThemeStore } from "@/stores";
+import { useResolvedTheme } from "@/stores";
 
 interface Particle {
   x: number;
@@ -35,8 +35,7 @@ export function ParticleBackground({
   showConnections = true,
   mouseInteraction = true,
 }: ParticleBackgroundProps = {}) {
-  const theme = useThemeStore((s) => s.theme);
-  const isDark = theme === "dark";
+  const isDark = useResolvedTheme() === "dark";
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const particlesRef = useRef<Particle[]>([]);
   const animationRef = useRef<number>(0);
