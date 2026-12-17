@@ -1,6 +1,6 @@
-import { Loader2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useJobProgress, useKeyboardShortcuts } from "@/hooks";
+import { IconSpinner } from "@/lib/icons";
 import {
   dispatchObjectToolbarEvent,
   OBJECT_TOOLBAR_EVENTS,
@@ -133,7 +133,7 @@ export default function App() {
         <div className="relative z-10 h-screen">
           {screenKey === "loading" && (
             <div className="flex h-screen items-center justify-center">
-              <Loader2 className="size-8 animate-spin text-fg-brand-primary" />
+              <IconSpinner className="size-8 animate-spin text-fg-brand-primary" />
             </div>
           )}
           {screenKey === "setup" && <SetupScreen />}

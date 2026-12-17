@@ -1,4 +1,3 @@
-import type { LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Command,
@@ -18,6 +17,7 @@ import {
   IconCloudArrowDown,
   IconCloudArrowUp,
   IconCodeCompare,
+  type IconComponent,
   IconFolder,
   IconFolderOpen,
   IconFolderPlus,
@@ -50,7 +50,7 @@ import {
 interface PaletteCommand {
   id: string;
   label: string;
-  Icon: LucideIcon;
+  Icon: IconComponent;
   section: string;
   shortcut?: string;
   action: () => void;

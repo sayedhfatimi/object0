@@ -1,7 +1,7 @@
-import type { LucideIcon } from "lucide-react";
 import { getExtension } from "@/lib/formatters";
 import {
   IconCode,
+  type IconComponent,
   IconCss3Alt,
   IconDatabase,
   IconFile,
@@ -26,7 +26,7 @@ import {
   IconTerminal,
 } from "@/lib/icons";
 
-const ICON_MAP: Record<string, LucideIcon> = {
+const ICON_MAP: Record<string, IconComponent> = {
   // Images
   png: IconImage,
   jpg: IconImage,
