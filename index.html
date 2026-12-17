@@ -14,10 +14,18 @@
       (() => {
         try {
           // The theme store's zustand JSON (src/mainview/stores/useThemeStore.ts),
-          // read as the store does: "system" (and nothing saved, or JSON that
-          // doesn't parse) follows the OS; "light" and "dark" are themselves.
+          // read as the store does: "system" (and JSON that doesn't parse)
+          // follows the OS; "light" and "dark" are themselves.
           const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-          let isDark = prefersDark;
+          // Nothing saved: a v1.5.0 upgrader (object0-ui or object0-tabs
+          // present) stays dark; a fresh install follows the OS. Same rule as
+          // unsavedThemeMode in the store.
+          let isDark =
+            localStorage.getItem("object0-theme") === null &&
+            (localStorage.getItem("object0-ui") !== null ||
+              localStorage.getItem("object0-tabs") !== null)
+              ? true
+              : prefersDark;
           let colorTheme = "valeon";
           try {
             const saved = JSON.parse(localStorage.getItem("object0-theme") || "null");

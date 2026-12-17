@@ -79,6 +79,24 @@ describe("index.html start-up script", () => {
     expect(run({}, false)).toEqual(valeon(false));
   });
 
+  it("paints Dark for an upgrader with no saved theme, whatever the OS", () => {
+    for (const key of ["object0-ui", "object0-tabs"]) {
+      for (const prefersDark of [true, false]) {
+        expect(run({ [key]: "{}" }, prefersDark), key).toEqual(valeon(true));
+      }
+    }
+  });
+
+  it("keeps a saved light or dark choice for an upgrader", () => {
+    const others = { "object0-ui": "{}", "object0-tabs": "{}" };
+    expect(
+      run({ ...others, [THEME_STORE_KEY]: store({ theme: "light" }, 1) }, true),
+    ).toEqual(valeon(false));
+    expect(
+      run({ ...others, [THEME_STORE_KEY]: store({ theme: "dark" }, 3) }, false),
+    ).toEqual(valeon(true));
+  });
+
   it("follows the OS for a saved System choice", () => {
     const saved = {
       [THEME_STORE_KEY]: store({ theme: "system", colorTheme: "valeon" }, 3),
