@@ -14,8 +14,15 @@ function stepScript(stepName: string, job?: string): string {
   const lines = workflow.split("\n");
   const jobStart = job ? lines.indexOf(`  ${job}:`) : 0;
   if (jobStart === -1) throw new Error(`No job ${job}`);
+  // Within this job only: stop at the next two-space job key.
+  const nextJob = lines.findIndex(
+    (line, i) =>
+      job !== undefined && i > jobStart && /^ {2}[\w-]+:\s*$/.test(line),
+  );
+  const jobEnd = nextJob === -1 ? lines.length : nextJob;
   const step = lines.findIndex(
-    (line, i) => i > jobStart && line.trim() === `- name: ${stepName}`,
+    (line, i) =>
+      i > jobStart && i < jobEnd && line.trim() === `- name: ${stepName}`,
   );
   if (step === -1) throw new Error(`No step named ${stepName}`);
   const scriptLine = lines.findIndex(
