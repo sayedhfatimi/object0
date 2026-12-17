@@ -735,6 +735,84 @@ export const TEXT_PAIRS: readonly TextPair[] = [
   // colours, not theme tokens; the lowest is 8.23:1.
 ];
 
+/**
+ * object0's warning amber (`--warning`, src/mainview/index.css), one value
+ * per light/dark variant for every colour theme: the bridge has no warning
+ * hue. `warningContrast.test.ts` holds each icon pair to 3:1 (WCAG 1.4.11)
+ * and each text pair to 4.5:1, in every variant of every theme.
+ */
+export interface AmberPair {
+  id: string;
+  where: string;
+  on: Layer;
+  /** "icon" needs 3:1; "text" needs 4.5:1. */
+  kind: "icon" | "text";
+}
+
+const TABLE_SELECTED: Layer = { token: "--primary", alpha: 0.1, over: PAGE };
+const TABLE_HOVER: Layer = { token: "--muted", alpha: 0.5, over: PAGE };
+const AMBER_TINT: Layer = { token: "--warning", alpha: 0.15, over: CARD_SOLID };
+
+export const AMBER_PAIRS: readonly AmberPair[] = [
+  {
+    id: "amber-folder-icon-page",
+    where: "Folder icon in the object grid (FileIcon.tsx:107)",
+    on: PAGE,
+    kind: "icon",
+  },
+  {
+    id: "amber-folder-icon-selected-row",
+    where: "Folder icon on a selected table row (ObjectTable.tsx:248)",
+    on: TABLE_SELECTED,
+    kind: "icon",
+  },
+  {
+    id: "amber-folder-icon-hovered-row",
+    where: "Folder icon on a hovered table row (ObjectTable.tsx:250)",
+    on: TABLE_HOVER,
+    kind: "icon",
+  },
+  {
+    id: "amber-folder-icon-popover",
+    where: "Folder icon in object search (ObjectSearchDialog.tsx:103)",
+    on: POPOVER,
+    kind: "icon",
+  },
+  {
+    id: "amber-star-sidebar",
+    where:
+      "Pinned bucket and favourite stars (BucketList.tsx:81, SidebarFavorites.tsx:81)",
+    on: { token: "--sidebar" },
+    kind: "icon",
+  },
+  {
+    id: "amber-text-card",
+    where:
+      "Warning text in dialogs and panels (SyncDialog.tsx, TransferDialog.tsx)",
+    on: CARD_SOLID,
+    kind: "text",
+  },
+  {
+    id: "amber-text-page",
+    where: "Warning text in the status bar (StatusBar.tsx)",
+    on: PAGE,
+    kind: "text",
+  },
+  {
+    id: "amber-text-sidebar",
+    where: "Warning text in the sync panel (FolderSyncPanel.tsx)",
+    on: { token: "--sidebar" },
+    kind: "text",
+  },
+  {
+    id: "amber-on-amber-tint",
+    where:
+      "Warning text and badges on an amber tint (SyncRuleCard.tsx:56, ShareHistory.tsx:176)",
+    on: AMBER_TINT,
+    kind: "icon",
+  },
+];
+
 // --- Resolving tokens through the stylesheet ---
 
 export type Decls = Record<string, string>;

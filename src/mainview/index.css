@@ -182,26 +182,27 @@
   /*
    * object0's status colours. Success and info follow the colour theme
    * through the bridge's status tokens (held to AA in every theme by
-   * textContrast.test.ts); warning keeps object0's own amber, which the
-   * bridge has no token for.
+   * textContrast.test.ts). Warning is object0's own amber, one value per
+   * light/dark variant, since the bridge has no warning hue: light is a
+   * darker amber that holds 3:1 as an icon and 4.5:1 as text on every
+   * light theme's surfaces; dark is v1.5.0's amber, which already does
+   * (warningContrast.test.ts).
    */
   --color-success: hsl(var(--status-running));
   --color-success-foreground: hsl(var(--background));
   --color-info: hsl(var(--status-pending));
   --color-info-foreground: hsl(var(--background));
-  --color-warning: var(--warning);
-  --color-warning-foreground: var(--warning-foreground);
+  --color-warning: hsl(var(--warning));
 }
 
 :root {
-  --warning: oklch(0.72 0.15 75);
-  --warning-foreground: oklch(0.2 0.03 75);
+  --warning: 36 92% 28%;
 }
 
 .dark,
 .dark-mode {
-  --warning: oklch(0.8 0.15 80);
-  --warning-foreground: oklch(0.2 0.03 80);
+  /* v1.5.0's oklch(0.8 0.15 80), #F0B135 */
+  --warning: 39.8 86.2% 57.5%;
 }
 
 @layer base {
