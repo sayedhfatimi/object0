@@ -4,8 +4,8 @@ This page lists every setting, its default and what it changes. Open settings wi
 
 | Section | Setting | Choices | Default | More |
 |---|---|---|---|---|
-| Appearance | Theme | Dark, Light | Dark | [Appearance](appearance.md) |
-| Appearance | Colour theme | Valeon, Dracula, Nord, Gruvbox, One Dark Pro, GitHub, Solarized, Ayu, Catppuccin, Everforest | Valeon | [Appearance](appearance.md#colour-themes) |
+| Appearance | Theme | System, Light, Dark | System; Dark after an update from 1.x if you never changed it | [Appearance](appearance.md#system-light-and-dark) |
+| Appearance | Colour Theme | Valeon, Dracula, Nord, Gruvbox, One Dark Pro, GitHub, Solarized, Ayu, Catppuccin, Everforest | Valeon | [Appearance](appearance.md#colour-themes) |
 | Appearance | Default View | Table, Grid | Table | [Browsing and transfers](browsing-and-transfers.md#folders-and-the-file-list) |
 | Browsing | Page Size | 25, 50, 100, 250 | 100 | [Browsing and transfers](browsing-and-transfers.md#folders-and-the-file-list) |
 | Notifications | Desktop Notifications | on, off | on | [Jobs](jobs.md#notifications) |
@@ -15,7 +15,7 @@ This page lists every setting, its default and what it changes. Open settings wi
 
 **Default View** is the same choice as the table and grid buttons in the toolbar: switching there changes it here too.
 
-With **Nord** or **One Dark Pro**, which have only a dark variant, object0 stays dark whatever **Theme** says: see [Appearance](appearance.md#colour-themes).
+With **Nord** or **One Dark Pro**, which have only a dark variant, the **Theme** buttons are greyed out with a note saying so, and object0 stays dark: see [Appearance](appearance.md#themes-with-one-variant).
 
 **Persist Share History** off clears the history at once, and at every launch while it stays off. **Desktop Notifications** also need your system's permission, which object0 asks for the first time.
 

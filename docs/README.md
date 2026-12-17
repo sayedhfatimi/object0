@@ -21,7 +21,7 @@ object0 is a free, open-source desktop app for S3-compatible object storage. It 
 ## Settings and the desktop
 
 - [Settings](settings.md): every setting, its default, and where it is stored.
-- [Appearance](appearance.md): light and dark, and the colour themes.
+- [Appearance](appearance.md): the System, Light and Dark modes, and the colour themes.
 - [Tray and window](tray-and-window.md): the tray menu, what closing the window does, and window controls on each system.
 - [Updates](updates.md): which installs update themselves, which leave it to your package manager, and which never check.
 - [Troubleshooting](troubleshooting.md): common problems and what to do about them.

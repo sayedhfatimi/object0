@@ -59,7 +59,7 @@ To lock the vault again, use **Lock** at the bottom of the sidebar, or **Lock Va
 
 ## Add a profile
 
-A profile is one set of storage credentials: a provider, an access key and secret, and the endpoint and region they work with. Add one with **Add Profile** in the sidebar's Profiles section.
+A profile is one set of storage credentials: a provider, an access key and secret, and the endpoint and region they work with. Add one with the **+** (Add Profile) button beside the sidebar's Profiles heading, or with the **Add Profile** button shown below it while you have none.
 
 1. Give the profile a name you will recognise, such as "Work R2".
 2. Pick the provider (Amazon S3 at first). object0 fills in that provider's usual endpoint and region, which you then edit: see [Providers](providers.md).
