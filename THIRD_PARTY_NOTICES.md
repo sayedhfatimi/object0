@@ -46,4 +46,7 @@ FleetDeck is Apache-2.0. These files were written for FleetDeck by object0's aut
 - `src/mainview/lib/colorThemes.ts`, `contrastInventory.ts`, `commandPalette.ts`, and their tests and fixtures (`colorThemes.test.ts`, `contrastInventory.test.ts`, `contrastInventory.floors-54d4dd9.json`, `textContrast.test.ts`, `themeCss.test.ts`, `themeCss.valeon-0.1.2.json`, `commandPalette.test.ts`, `startupTheme.test.ts`)
 - `src/mainview/components/base/dropdown/context-menu.tsx`
 - `src/mainview/components/app/Overlay.tsx`, `Card.tsx`, `EmptyState.tsx`, `ColorThemeSwatch.tsx`, and the Select, Textarea and Toggle in `Controls.tsx`
+- `src/mainview/components/app/ThemeModeGroup.tsx` (from FleetDeck's System / Light / Dark button group)
+- the start-up theme script in `index.html` (FleetDeck's snapshot approach, reading object0's own store)
+- the `fd-*` overlay keyframes in `src/mainview/index.css`
 - the adaptations to `base/buttons/button.tsx` and `base/toggle/toggle.tsx` noted above
