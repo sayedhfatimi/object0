@@ -137,7 +137,7 @@ describe("tauri-publish.yml checkouts", () => {
     lines.forEach((line, i) => {
       const jobMatch = /^ {2}([\w-]+):\s*$/.exec(line);
       if (jobMatch) job = jobMatch[1];
-      if (!/uses:\s*actions\/checkout@/.test(line)) return;
+      if (!/uses:\s*["']?actions\/checkout\b/.test(line)) return;
       const indent = line.search(/\S/);
       let ref: string | null = null;
       for (const next of lines.slice(i + 1)) {
@@ -159,6 +159,7 @@ describe("tauri-publish.yml checkouts", () => {
       "publish-standalone-binaries",
     ]);
     for (const checkout of building) {
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: a GitHub Actions expression, not a JS placeholder.
       expect(checkout.ref, checkout.job).toBe("refs/tags/${{ inputs.tag }}");
     }
   });
@@ -169,11 +170,25 @@ describe("tauri-publish.yml checkouts", () => {
     ]);
   });
 
+  function jobBlock(job: string): string {
+    const start = rebuild.indexOf(`\n  ${job}:\n`);
+    if (start === -1) throw new Error(`No job ${job}`);
+    const rest = rebuild.slice(start + 1);
+    const next = rest.slice(1).search(/\n {2}[\w-]+:\n/);
+    return next === -1 ? rest : rest.slice(0, next + 1);
+  }
+
   it("checks the tag exists before anything builds", () => {
-    for (const job of ["publish-tauri"]) {
-      const block = rebuild.slice(rebuild.indexOf(`\n  ${job}:`));
-      expect(block).toMatch(/needs:\s*check-tag/);
-    }
-    expect(rebuild).toContain("\n  check-tag:");
+    expect(jobBlock("check-tag")).toContain("git/ref/tags/$RELEASE_TAG");
+    expect(jobBlock("publish-tauri")).toMatch(/\n {4}needs: check-tag\n/);
+    expect(jobBlock("publish-standalone-binaries")).toMatch(
+      /\n {4}needs: publish-tauri\n/,
+    );
+  });
+
+  it("fetches no other code", () => {
+    expect(rebuild).not.toMatch(
+      /git clone|gh repo clone|git fetch|git checkout/,
+    );
   });
 });
