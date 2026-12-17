@@ -1,7 +1,7 @@
-import { Progress as ProgressPrimitive } from "@base-ui/react/progress";
 import type { JobInfo } from "@shared/job.types";
 import { memo, useState } from "react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/app/Button";
+import { Progress } from "@/components/app/Progress";
 import {
   formatBytes,
   formatDate,
@@ -211,18 +211,16 @@ const JobItemInner = function JobItemInner({ job }: JobItemProps) {
           {/* Progress bar */}
           {hasProgress && (
             <div className="mt-1.5">
-              <ProgressPrimitive.Root value={pct} className="flex flex-wrap">
-                <ProgressPrimitive.Track className="relative flex h-2 w-full items-center overflow-x-hidden rounded-full bg-muted/80">
-                  <ProgressPrimitive.Indicator
-                    className={cn(
-                      "h-full transition-all",
-                      job.status === "running"
-                        ? "bg-linear-to-r from-brand-solid to-info"
-                        : "bg-brand-solid/60",
-                    )}
-                  />
-                </ProgressPrimitive.Track>
-              </ProgressPrimitive.Root>
+              <Progress
+                value={pct}
+                aria-label="Job progress"
+                className="h-2 bg-muted/80"
+                indicatorClassName={cn(
+                  job.status === "running"
+                    ? "bg-linear-to-r from-brand-solid to-info"
+                    : "bg-brand-solid/60",
+                )}
+              />
             </div>
           )}
 
