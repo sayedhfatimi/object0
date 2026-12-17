@@ -30,8 +30,8 @@ export default defineConfig(async () => ({
           if (id.includes("@tauri-apps")) {
             return "vendor-tauri";
           }
-          if (id.includes("lucide-react")) {
-            return "vendor-lucide";
+          if (id.includes("@untitledui/icons")) {
+            return "vendor-icons";
           }
           if (id.includes("qrcode.react")) {
             return "vendor-qrcode";
