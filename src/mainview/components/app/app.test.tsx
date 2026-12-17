@@ -84,7 +84,7 @@ describe("Button", () => {
     );
   });
 
-  it("shows its title as a tooltip on focus", async () => {
+  it("shows its title as a tooltip on hover, not on focus", async () => {
     vi.useFakeTimers();
     try {
       const { container } = await render(
@@ -97,10 +97,40 @@ describe("Button", () => {
         button.focus();
         vi.advanceTimersByTime(1000);
       });
+      expect(document.body.textContent).not.toContain("Refresh Buckets");
+      await act(async () => {
+        // React derives pointerenter from pointerover with a relatedTarget.
+        button.dispatchEvent(
+          new PointerEvent("pointerover", {
+            bubbles: true,
+            pointerType: "mouse",
+            relatedTarget: document.body,
+          }),
+        );
+      });
+      await act(async () => {
+        vi.advanceTimersByTime(600);
+      });
       expect(document.body.textContent).toContain("Refresh Buckets");
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("leaves Escape to the overlay when focus returns to it", async () => {
+    const onClose = vi.fn();
+    await render(
+      <ModalDialog open onClose={onClose} title="Panel">
+        <Button size="icon-sm" title="Close panel">
+          X
+        </Button>
+      </ModalDialog>,
+    );
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 60));
+    });
+    await key({ key: "Escape" }, document.activeElement as Element);
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });
 

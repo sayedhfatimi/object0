@@ -1,4 +1,9 @@
-import type { MouseEventHandler, ReactNode } from "react";
+import {
+  type MouseEventHandler,
+  type ReactNode,
+  useEffect,
+  useState,
+} from "react";
 import {
   Button as UuiButton,
   type ButtonProps as UuiButtonProps,
@@ -63,7 +68,8 @@ export interface ButtonProps {
   type?: "button" | "submit" | "reset";
   /**
    * Hover hint. react-aria's Button drops the native `title` attribute, so
-   * the hint is drawn as an Untitled UI tooltip instead.
+   * the hint is drawn as an Untitled UI tooltip instead, on hover only as a
+   * native title was (a focus-opened tooltip would take the next Escape).
    */
   title?: string;
   id?: string;
@@ -95,6 +101,16 @@ export function Button({
   ...rest
 }: ButtonProps) {
   const isIcon = size.startsWith("icon");
+  const [hovered, setHovered] = useState(false);
+  const [showHint, setShowHint] = useState(false);
+  useEffect(() => {
+    if (!hovered) {
+      setShowHint(false);
+      return;
+    }
+    const timer = setTimeout(() => setShowHint(true), 500);
+    return () => clearTimeout(timer);
+  }, [hovered]);
   const button = (
     <UuiButton
       {...rest}
@@ -106,6 +122,7 @@ export function Button({
       onPressEnd={continuePropagation}
       onPressUp={continuePropagation}
       onPress={continuePropagation}
+      onHoverChange={title ? setHovered : undefined}
       type={type}
       color={VARIANT_TO_COLOR[variant]}
       size="sm"
@@ -128,7 +145,7 @@ export function Button({
   );
   if (!title) return button;
   return (
-    <Tooltip title={title} delay={500}>
+    <Tooltip title={title} isOpen={showHint} onOpenChange={() => {}}>
       {button}
     </Tooltip>
   );
