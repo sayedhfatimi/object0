@@ -1,6 +1,6 @@
 import type { BucketInfo } from "@shared/s3.types";
-import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Button } from "@/components/app/Button";
+import { Skeleton } from "@/components/app/Skeleton";
 import { IconBucket, IconStar } from "@/lib/icons";
 import { useFavoritesStore } from "@/stores";
 

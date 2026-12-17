@@ -70,7 +70,8 @@ export function useObjectTableKeyboard({
       const y = rect ? rect.top + rect.height / 2 : 160;
 
       // Dispatch a synthetic contextmenu event on the row element so the
-      // Base UI ContextMenu primitive can open at the keyboard-triggered position.
+      // row's context-menu trigger (onContextMenu) opens the menu at the
+      // keyboard-triggered position.
       if (row) {
         const syntheticEvent = new MouseEvent("contextmenu", {
           bubbles: true,

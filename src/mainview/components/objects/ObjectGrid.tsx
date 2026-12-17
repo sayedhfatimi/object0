@@ -1,21 +1,15 @@
 import type { S3Object, S3Prefix } from "@shared/s3.types";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
+import { Button } from "@/components/app/Button";
+import { Input } from "@/components/app/Controls";
+import { ModalDialog } from "@/components/app/Overlay";
 import { formatBytes, getFileName } from "@/lib/formatters";
 import { IconArrowUpRightFromSquare } from "@/lib/icons";
 import { rpcCall } from "@/lib/rpc-client";
 import { useBucketStore, useObjectStore, useProfileStore } from "@/stores";
 import { FileIcon } from "../common/FileIcon";
 import { toast } from "../common/Toast";
-import { ObjectContextMenu } from "./ObjectContextMenu";
+import { ObjectContextMenu, useObjectContextMenu } from "./ObjectContextMenu";
 
 interface ObjectGridProps {
   objects: S3Object[];
@@ -38,6 +32,7 @@ export function ObjectGrid({
   const [renameValue, setRenameValue] = useState("");
   const [renaming, setRenaming] = useState(false);
   const renameInputRef = useRef<HTMLInputElement>(null);
+  const cellMenu = useObjectContextMenu();
 
   const startRename = useCallback((key: string) => {
     if (key.endsWith("/")) {
@@ -109,11 +104,14 @@ export function ObjectGrid({
             p.prefix.split("/").filter(Boolean).pop() ?? p.prefix;
           const isSelected = selectedKeys.has(p.prefix);
           return (
-            <ObjectContextMenu
+            // biome-ignore lint/a11y/noStaticElementInteractions: context-menu surface for the cell, as Base UI's trigger div was
+            <div
               key={p.prefix}
-              objectKey={p.prefix}
-              isFolder
-              onRename={startRename}
+              className="select-none"
+              onContextMenu={
+                cellMenu.getTriggerProps({ key: p.prefix, isFolder: true })
+                  .onContextMenu
+              }
             >
               <div className="group/folder relative">
                 <div
@@ -147,18 +145,21 @@ export function ObjectGrid({
                   </button>
                 </div>
               </div>
-            </ObjectContextMenu>
+            </div>
           );
         })}
 
         {objects.map((obj) => {
           const isSelected = selectedKeys.has(obj.key);
           return (
-            <ObjectContextMenu
+            // biome-ignore lint/a11y/noStaticElementInteractions: context-menu surface for the cell, as Base UI's trigger div was
+            <div
               key={obj.key}
-              objectKey={obj.key}
-              isFolder={false}
-              onRename={startRename}
+              className="select-none"
+              onContextMenu={
+                cellMenu.getTriggerProps({ key: obj.key, isFolder: false })
+                  .onContextMenu
+              }
             >
               <button
                 type="button"
@@ -177,37 +178,22 @@ export function ObjectGrid({
                   {formatBytes(obj.size)}
                 </span>
               </button>
-            </ObjectContextMenu>
+            </div>
           );
         })}
       </div>
 
+      <ObjectContextMenu menu={cellMenu} onRename={startRename} />
+
       {/* Rename Dialog */}
-      <Dialog open={!!renamingKey} onOpenChange={(o) => !o && closeRename()}>
-        <DialogContent showCloseButton={false}>
-          <DialogHeader>
-            <DialogTitle>Rename Object</DialogTitle>
-          </DialogHeader>
-
-          <Input
-            ref={renameInputRef}
-            type="text"
-            value={renameValue}
-            onChange={(e) => setRenameValue(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                void commitRename();
-              }
-              if (e.key === "Escape") {
-                e.preventDefault();
-                closeRename();
-              }
-            }}
-            autoFocus
-          />
-
-          <DialogFooter>
+      <ModalDialog
+        open={!!renamingKey}
+        onClose={closeRename}
+        title="Rename Object"
+        showCloseButton={false}
+        widthClass="max-w-sm"
+        footer={
+          <>
             <Button variant="outline" onClick={closeRename}>
               Cancel
             </Button>
@@ -221,9 +207,27 @@ export function ObjectGrid({
                 "Rename"
               )}
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </>
+        }
+      >
+        <Input
+          ref={renameInputRef}
+          type="text"
+          value={renameValue}
+          onChange={(e) => setRenameValue(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              void commitRename();
+            }
+            if (e.key === "Escape") {
+              e.preventDefault();
+              closeRename();
+            }
+          }}
+          autoFocus
+        />
+      </ModalDialog>
     </>
   );
 }

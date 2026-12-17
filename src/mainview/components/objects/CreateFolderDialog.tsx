@@ -1,15 +1,8 @@
 import type React from "react";
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Button } from "@/components/app/Button";
+import { Input, Label } from "@/components/app/Controls";
+import { ModalDialog } from "@/components/app/Overlay";
 import { rpcCall } from "@/lib/rpc-client";
 import { useBucketStore, useObjectStore, useProfileStore } from "@/stores";
 import { toast } from "../common/Toast";
@@ -63,40 +56,14 @@ export function CreateFolderDialog({ open, onClose }: CreateFolderDialogProps) {
   };
 
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && handleClose()}>
-      <DialogContent showCloseButton={false}>
-        <DialogHeader>
-          <DialogTitle>Create Folder</DialogTitle>
-        </DialogHeader>
-
-        <form onSubmit={(e) => void handleCreate(e)} className="space-y-3">
-          <div className="space-y-1.5">
-            <Label htmlFor="folder-name" className="text-xs">
-              Folder Name
-            </Label>
-            <Input
-              id="folder-name"
-              type="text"
-              placeholder="my-folder"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  void handleCreate();
-                }
-              }}
-              autoFocus
-            />
-            <p className="text-[11px] text-foreground/50">
-              {currentPrefix
-                ? `Will create: ${currentPrefix}${name.trim()}/`
-                : `Will create: ${name.trim()}/`}
-            </p>
-          </div>
-        </form>
-
-        <DialogFooter>
+    <ModalDialog
+      open={open}
+      onClose={handleClose}
+      title="Create Folder"
+      showCloseButton={false}
+      widthClass="max-w-sm"
+      footer={
+        <>
           <Button variant="outline" size="sm" onClick={handleClose}>
             Cancel
           </Button>
@@ -111,8 +78,35 @@ export function CreateFolderDialog({ open, onClose }: CreateFolderDialogProps) {
               "Create"
             )}
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </>
+      }
+    >
+      <form onSubmit={(e) => void handleCreate(e)} className="space-y-3">
+        <div className="space-y-1.5">
+          <Label htmlFor="folder-name" className="text-xs">
+            Folder Name
+          </Label>
+          <Input
+            id="folder-name"
+            type="text"
+            placeholder="my-folder"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                void handleCreate();
+              }
+            }}
+            autoFocus
+          />
+          <p className="text-[11px] text-foreground/50">
+            {currentPrefix
+              ? `Will create: ${currentPrefix}${name.trim()}/`
+              : `Will create: ${name.trim()}/`}
+          </p>
+        </div>
+      </form>
+    </ModalDialog>
   );
 }

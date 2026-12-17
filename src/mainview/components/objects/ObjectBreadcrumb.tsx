@@ -7,8 +7,8 @@ import {
   BreadcrumbList,
   BreadcrumbPage,
   BreadcrumbSeparator,
-} from "@/components/ui/breadcrumb";
-import { Button } from "@/components/ui/button";
+} from "@/components/app/Breadcrumb";
+import { Button } from "@/components/app/Button";
 import { IconBucket, IconCheck, IconCloud, IconCopy } from "@/lib/icons";
 import { useObjectStore, useProfileStore } from "@/stores";
 
@@ -89,7 +89,6 @@ export function ObjectBreadcrumb({
           {/* Bucket */}
           <BreadcrumbItem>
             <BreadcrumbLink
-              render={<button type="button" />}
               className="flex items-center gap-1 font-medium"
               onClick={() => handleNavigate(-1)}
             >
@@ -117,7 +116,6 @@ export function ObjectBreadcrumb({
                   </BreadcrumbPage>
                 ) : (
                   <BreadcrumbLink
-                    render={<button type="button" />}
                     onClick={() => handleNavigate(item.realIndex)}
                   >
                     {item.label}

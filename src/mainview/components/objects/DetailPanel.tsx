@@ -1,13 +1,8 @@
 import type { S3StatResult } from "@shared/s3.types";
 import { useEffect, useState } from "react";
-import { Button } from "@/components/ui/button";
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Button } from "@/components/app/Button";
+import { SlideOver } from "@/components/app/Overlay";
+import { Skeleton } from "@/components/app/Skeleton";
 import {
   formatBytes,
   formatDate,
@@ -80,110 +75,112 @@ export function DetailPanel() {
   const isImage = PREVIEWABLE_IMAGES.has(ext);
 
   return (
-    <Sheet
+    <SlideOver
       open={!!detailKey}
-      onOpenChange={(open) => !open && setDetailKey(null)}
+      onClose={() => setDetailKey(null)}
+      title="Details"
+      hideHeader
+      showCloseButton={false}
+      widthClass="w-72 max-w-xs"
+      bodyClassName="flex flex-col p-0 overflow-hidden"
     >
-      <SheetContent
-        side="right"
-        showCloseButton={false}
-        className="flex flex-col gap-0 p-0 w-72 sm:max-w-xs"
-      >
-        <SheetHeader className="flex-row items-center justify-between gap-2 space-y-0 border-border border-b px-4 py-3">
-          <SheetTitle className="flex min-w-0 items-center gap-2 font-semibold text-sm">
-            <IconCircleInfo className="size-4 shrink-0 text-foreground/60" />
-            <span className="truncate">Details</span>
-          </SheetTitle>
-          <div className="flex shrink-0 items-center gap-0.5">
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              className="text-foreground/50 hover:text-foreground"
-              onClick={() => setDetailKey(null)}
-              title="Close"
-            >
-              <IconXmark className="size-4" />
-            </Button>
-          </div>
-        </SheetHeader>
-
-        {/* Content */}
-        <div className="flex-1 overflow-y-auto p-3">
-          {loading ? (
-            <div className="space-y-3">
-              <div className="flex flex-col items-center gap-2 py-4">
-                <Skeleton className="h-10 w-10 rounded" />
-                <Skeleton className="h-3 w-32 rounded" />
-              </div>
-              {Array.from({ length: 4 }).map((_, i) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: static skeleton
-                <div key={`ds-${i}`} className="space-y-1">
-                  <Skeleton className="h-2 w-12 rounded" />
-                  <Skeleton className="h-3 w-full rounded" />
-                </div>
-              ))}
-            </div>
-          ) : error ? (
-            <div className="py-4 text-center text-destructive text-xs">
-              {error}
-            </div>
-          ) : stat && detailKey ? (
-            <div className="space-y-4">
-              {/* File icon + name */}
-              <div className="flex flex-col items-center gap-2 py-2">
-                <FileIcon name={detailKey} className="text-3xl" />
-                <span className="max-w-full break-all text-center font-medium text-sm">
-                  {fileName}
-                </span>
-              </div>
-
-              {/* Image preview notice */}
-              {isImage && profileId && bucket && (
-                <div className="overflow-hidden rounded-lg bg-muted">
-                  <div className="flex items-center justify-center p-2 text-foreground/30 text-xs">
-                    <IconImage className="mr-1 size-3" />
-                    Image preview not available in S3 directly
-                  </div>
-                </div>
-              )}
-
-              {/* Metadata table */}
-              <table className="w-full text-xs">
-                <tbody>
-                  <DetailRow label="Full Key" value={detailKey} mono />
-                  <DetailRow label="Size" value={formatBytes(stat.size)} />
-                  <DetailRow
-                    label="Last Modified"
-                    value={formatDate(stat.lastModified)}
-                  />
-                  <DetailRow label="ETag" value={stat.etag} mono />
-                  <DetailRow label="Content Type" value={stat.type || "—"} />
-                  <DetailRow label="Extension" value={ext || "—"} />
-                </tbody>
-              </table>
-
-              {/* Quick actions */}
-              <div className="space-y-1 pt-2">
-                <Button
-                  variant="ghost"
-                  size="xs"
-                  className="w-full justify-start"
-                  onClick={async () => {
-                    try {
-                      await navigator.clipboard.writeText(detailKey);
-                    } catch {
-                      // ignore
-                    }
-                  }}
-                >
-                  <IconClipboard /> Copy Key
-                </Button>
-              </div>
-            </div>
-          ) : null}
+      <div className="flex shrink-0 flex-row items-center justify-between gap-2 border-border border-b px-4 py-3">
+        <div
+          aria-hidden="true"
+          className="flex min-w-0 items-center gap-2 font-semibold text-sm"
+        >
+          <IconCircleInfo className="size-4 shrink-0 text-foreground/60" />
+          <span className="truncate">Details</span>
         </div>
-      </SheetContent>
-    </Sheet>
+        <div className="flex shrink-0 items-center gap-0.5">
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="text-foreground/50 hover:text-foreground"
+            onClick={() => setDetailKey(null)}
+            title="Close"
+          >
+            <IconXmark className="size-4" />
+          </Button>
+        </div>
+      </div>
+
+      {/* Content */}
+      <div className="flex-1 overflow-y-auto p-3">
+        {loading ? (
+          <div className="space-y-3">
+            <div className="flex flex-col items-center gap-2 py-4">
+              <Skeleton className="h-10 w-10 rounded" />
+              <Skeleton className="h-3 w-32 rounded" />
+            </div>
+            {Array.from({ length: 4 }).map((_, i) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: static skeleton
+              <div key={`ds-${i}`} className="space-y-1">
+                <Skeleton className="h-2 w-12 rounded" />
+                <Skeleton className="h-3 w-full rounded" />
+              </div>
+            ))}
+          </div>
+        ) : error ? (
+          <div className="py-4 text-center text-destructive text-xs">
+            {error}
+          </div>
+        ) : stat && detailKey ? (
+          <div className="space-y-4">
+            {/* File icon + name */}
+            <div className="flex flex-col items-center gap-2 py-2">
+              <FileIcon name={detailKey} className="text-3xl" />
+              <span className="max-w-full break-all text-center font-medium text-sm">
+                {fileName}
+              </span>
+            </div>
+
+            {/* Image preview notice */}
+            {isImage && profileId && bucket && (
+              <div className="overflow-hidden rounded-lg bg-muted">
+                <div className="flex items-center justify-center p-2 text-foreground/30 text-xs">
+                  <IconImage className="mr-1 size-3" />
+                  Image preview not available in S3 directly
+                </div>
+              </div>
+            )}
+
+            {/* Metadata table */}
+            <table className="w-full text-xs">
+              <tbody>
+                <DetailRow label="Full Key" value={detailKey} mono />
+                <DetailRow label="Size" value={formatBytes(stat.size)} />
+                <DetailRow
+                  label="Last Modified"
+                  value={formatDate(stat.lastModified)}
+                />
+                <DetailRow label="ETag" value={stat.etag} mono />
+                <DetailRow label="Content Type" value={stat.type || "—"} />
+                <DetailRow label="Extension" value={ext || "—"} />
+              </tbody>
+            </table>
+
+            {/* Quick actions */}
+            <div className="space-y-1 pt-2">
+              <Button
+                variant="ghost"
+                size="xs"
+                className="w-full justify-start"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(detailKey);
+                  } catch {
+                    // ignore
+                  }
+                }}
+              >
+                <IconClipboard /> Copy Key
+              </Button>
+            </div>
+          </div>
+        ) : null}
+      </div>
+    </SlideOver>
   );
 }
 

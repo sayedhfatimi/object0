@@ -1,12 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { Button } from "@/components/app/Button";
+import { Dropdown } from "@/components/base/dropdown/dropdown";
 import { useS3Objects } from "@/hooks";
 import {
   IconArrowRightArrowLeft,
@@ -319,33 +313,47 @@ export function ObjectToolbar() {
           <IconTrashCan /> Delete
         </Button>
 
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            render={
-              <Button variant="ghost" size="sm">
-                More <IconChevronDown className="size-3" />
-              </Button>
-            }
-          />
-          <DropdownMenuContent align="start" className="w-52">
-            <DropdownMenuItem onClick={() => void handleUploadFolder()}>
-              <IconFolderPlus /> Upload Folder
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onClick={() => void handleDownloadArchive()}
-              disabled={!hasSelection}
-            >
-              <IconFileZipper /> Download as Archive
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={handleTransfer} disabled={!hasSelection}>
-              <IconArrowRightArrowLeft /> Transfer
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={handleShare} disabled={!canShare}>
-              <IconShareNodes /> Share
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <Dropdown.Root>
+          <Button variant="ghost" size="sm">
+            More <IconChevronDown className="size-3" />
+          </Button>
+          <Dropdown.Popover placement="bottom start" className="w-52">
+            <Dropdown.Menu aria-label="More object actions">
+              <Dropdown.Item
+                id="upload-folder"
+                icon={IconFolderPlus}
+                onAction={() => void handleUploadFolder()}
+              >
+                Upload Folder
+              </Dropdown.Item>
+              <Dropdown.Item
+                id="download-archive"
+                icon={IconFileZipper}
+                onAction={() => void handleDownloadArchive()}
+                isDisabled={!hasSelection}
+              >
+                Download as Archive
+              </Dropdown.Item>
+              <Dropdown.Separator />
+              <Dropdown.Item
+                id="transfer"
+                icon={IconArrowRightArrowLeft}
+                onAction={handleTransfer}
+                isDisabled={!hasSelection}
+              >
+                Transfer
+              </Dropdown.Item>
+              <Dropdown.Item
+                id="share"
+                icon={IconShareNodes}
+                onAction={handleShare}
+                isDisabled={!canShare}
+              >
+                Share
+              </Dropdown.Item>
+            </Dropdown.Menu>
+          </Dropdown.Popover>
+        </Dropdown.Root>
       </div>
 
       <div className="ml-auto flex items-center gap-1.5">
