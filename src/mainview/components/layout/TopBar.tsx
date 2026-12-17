@@ -152,7 +152,7 @@ export function TopBar() {
             <Badge
               type="pill-color"
               size="sm"
-              color="blue"
+              color="gray"
               className={cn(
                 TOPBAR_BADGE,
                 "bg-info text-info-foreground ring-transparent",
