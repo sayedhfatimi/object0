@@ -1,6 +1,6 @@
 import { QRCodeSVG } from "qrcode.react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Button } from "@/components/app/Button";
+import { Input } from "@/components/app/Controls";
 import { IconChevronDown, IconClock, IconCopy, IconQrcode } from "@/lib/icons";
 
 interface ShareResultProps {
@@ -31,6 +31,7 @@ export function ShareResult({
             readOnly
             value={url}
             className="h-7 flex-1 font-mono text-xs"
+            aria-label="Shareable link"
             onClick={(e) => (e.target as HTMLInputElement).select()}
           />
           <Button
