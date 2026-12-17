@@ -100,4 +100,66 @@ describe("single-file download toast", () => {
     });
     expect(toast.info).toHaveBeenCalledWith(`Downloading ${SAVED}`);
   });
+
+  // Tauri rejects with the backend's error string, not an Error.
+  const NO_HOME =
+    "Couldn't find your Downloads folder: neither HOME nor USERPROFILE is set to a full path";
+
+  function rejectDownloads() {
+    mockedRpc.mockImplementation((async (method: string) => {
+      if (method === "transfer:download") throw NO_HOME;
+      return { jobIds: [] };
+    }) as unknown as typeof rpcCall);
+  }
+
+  it("shows the backend's error, from the context menu", async () => {
+    rejectDownloads();
+    const { container } = await render(
+      <ObjectTable
+        objects={objects}
+        prefixes={[]}
+        selectedKeys={new Set()}
+        sortField="key"
+        sortDir="asc"
+        loading={false}
+        onNavigate={() => {}}
+        onSort={() => {}}
+        onToggleSelect={() => {}}
+        onSelectAll={() => {}}
+        onClearSelection={() => {}}
+      />,
+    );
+    const row = container.querySelector('[data-row-index="0"]') as HTMLElement;
+    await act(async () => {
+      row.querySelector("td")?.dispatchEvent(
+        new MouseEvent("contextmenu", {
+          bubbles: true,
+          cancelable: true,
+          clientX: 40,
+          clientY: 60,
+        }),
+      );
+    });
+    const download = Array.from(
+      document.body.querySelectorAll('[role="menuitem"]'),
+    ).find((el) => el.textContent?.trim() === "Download") as HTMLElement;
+    await press(download);
+    await act(async () => {});
+
+    expect(toast.error).toHaveBeenCalledWith(NO_HOME);
+  });
+
+  it("shows the backend's error, from the toolbar", async () => {
+    rejectDownloads();
+    useObjectStore.setState({ selectedKeys: new Set([KEY]) });
+    const { container } = await render(<ObjectToolbar />);
+    await press(
+      container.querySelector(
+        'button[title="Download selected"]',
+      ) as HTMLElement,
+    );
+    await act(async () => {});
+
+    expect(toast.error).toHaveBeenCalledWith(NO_HOME);
+  });
 });
