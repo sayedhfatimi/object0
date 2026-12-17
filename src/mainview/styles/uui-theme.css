@@ -1,0 +1,500 @@
+/*
+ * Official Untitled UI React (Tailwind v4) semantic token layer recoloured onto
+ * Valeon's forest / warm-cream / gold palette (@valeon-org/ui 0.3.5) + FleetDeck status tokens.
+ *
+ * Key design notes (shared with valeon-publish):
+ * - Untitled UI uses `bg-primary` for the base card/input surface and `bg-brand-solid` for
+ *   primary CTA fills (opposite of shadcn's `bg-primary`).
+ * - Primary CTA text uses `text-primary_on-brand` (#FAF7F0 cream on #0B2315 forest in light;
+ *   #161D19 dark forest on #D8B95A gold in dark) for full WCAG AA contrast in both modes.
+ */
+
+@layer base {
+  :root {
+    color-scheme: light;
+
+    /* Verbatim @valeon-org/ui 0.3.5 HSL tokens */
+    --background: 145 30% 96%;
+    --foreground: 145 54% 9%;
+    --card: 0 0% 100%;
+    --card-foreground: 145 54% 9%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 145 54% 9%;
+    --primary: 145 54% 9%;
+    --primary-foreground: 45 50% 96%;
+    --secondary: 145 20% 92%;
+    --secondary-foreground: 145 40% 20%;
+    --muted: 145 18% 93%;
+    --muted-foreground: 145 15% 45%;
+    --accent: 45 56% 51%;
+    --accent-foreground: 145 54% 9%;
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 145 20% 85%;
+    --input: 145 20% 85%;
+    --ring: 45 56% 51%;
+    --chart-1: 145 54% 9%;
+    --chart-2: 45 56% 51%;
+    --chart-3: 117 49% 41%;
+    --chart-4: 47 72% 82%;
+    --chart-5: 145 28% 35%;
+    --sidebar: 145 22% 94%;
+    --sidebar-foreground: 145 54% 9%;
+    --sidebar-accent: 145 30% 88%;
+    --sidebar-accent-foreground: 145 54% 9%;
+    --sidebar-border: 145 18% 86%;
+    --radius: 0.5rem;
+
+    /* FleetDeck CVD-tested server status tokens */
+    --status-running: 123 46% 34%;
+    --status-pending: 200 53% 35%;
+    --status-stopped: var(--muted-foreground);
+    --status-error: var(--destructive);
+
+    /* Hover, tooltip and brand-utility colours (themes override these) */
+    --brand-solid-hover: 145 54% 14%;
+    --destructive-solid-hover: 0 72% 45%;
+    --brand-text-hover: 145 54% 16%;
+    --destructive-text-hover: 0 72% 42%;
+    --tooltip-supporting: 145 14% 78%;
+    --util-brand-100: 145 28% 82%;
+    --util-brand-200: 145 24% 74%;
+    /* Placeholder text: Valeon's is the muted colour at 75% */
+    --placeholder: 145 15% 45% / 0.75;
+
+    /* Untitled UI React semantic colour variables (Light) */
+    --uui-bg-primary: hsl(var(--card));
+    --uui-bg-primary-hover: hsl(var(--secondary));
+    --uui-bg-primary-solid: hsl(var(--foreground));
+    --uui-bg-secondary: hsl(var(--background));
+    --uui-bg-secondary-hover: hsl(var(--secondary));
+    --uui-bg-tertiary: hsl(var(--muted));
+    --uui-bg-active: hsl(var(--sidebar-accent));
+    --uui-bg-brand-primary: hsl(var(--sidebar-accent));
+    --uui-bg-brand-secondary: hsl(var(--sidebar-accent));
+    --uui-bg-brand-solid: hsl(var(--primary));
+    --uui-bg-brand-solid-hover: hsl(var(--brand-solid-hover));
+    --uui-bg-error-primary: hsl(var(--destructive) / 0.1);
+    --uui-bg-error-solid: hsl(var(--destructive));
+    --uui-bg-error-solid-hover: hsl(var(--destructive-solid-hover));
+    --uui-bg-warning-primary: hsl(var(--status-pending) / 0.12);
+    --uui-bg-success-primary: hsl(var(--status-running) / 0.12);
+
+    --uui-text-primary: hsl(var(--foreground));
+    --uui-text-secondary: hsl(var(--secondary-foreground));
+    --uui-text-secondary-hover: hsl(var(--foreground));
+    --uui-text-tertiary: hsl(var(--muted-foreground));
+    --uui-text-tertiary-hover: hsl(var(--foreground));
+    --uui-text-quaternary: hsl(var(--muted-foreground));
+    --uui-text-placeholder: hsl(var(--muted-foreground));
+    --uui-text-primary-on-brand: hsl(var(--primary-foreground));
+    --uui-text-brand-primary: hsl(var(--sidebar-accent-foreground));
+    --uui-text-brand-secondary: hsl(var(--primary));
+    --uui-text-brand-secondary-hover: hsl(var(--brand-text-hover));
+    --uui-text-error-primary: hsl(var(--destructive));
+    --uui-text-error-primary-hover: hsl(var(--destructive-text-hover));
+    --uui-text-success-primary: hsl(var(--status-running));
+    --uui-text-warning-primary: hsl(var(--status-pending));
+
+    --uui-border-primary: hsl(var(--input));
+    --uui-border-secondary: hsl(var(--border));
+    --uui-border-tertiary: hsl(var(--muted));
+    --uui-border-brand: hsl(var(--ring));
+    --uui-border-error: hsl(var(--destructive));
+    --uui-border-error-subtle: hsl(var(--destructive) / 0.45);
+
+    --uui-fg-primary: hsl(var(--foreground));
+    --uui-fg-secondary: hsl(var(--secondary-foreground));
+    --uui-fg-tertiary: hsl(var(--muted-foreground));
+    --uui-fg-quaternary: hsl(var(--muted-foreground));
+    --uui-fg-quaternary-hover: hsl(var(--foreground));
+    --uui-fg-white: hsl(var(--primary-foreground));
+    --uui-fg-brand-primary: hsl(var(--primary));
+    --uui-fg-brand-secondary: hsl(var(--ring));
+    --uui-fg-error-primary: hsl(var(--destructive));
+    --uui-fg-error-secondary: hsl(var(--destructive));
+    --uui-focus-ring: hsl(var(--ring));
+    --uui-tooltip-supporting: hsl(var(--tooltip-supporting));
+
+    /* Utility palette tokens for official Untitled UI badges & featured icons (Light) */
+    --uui-util-neutral-50: hsl(var(--muted));
+    --uui-util-neutral-100: hsl(var(--secondary));
+    --uui-util-neutral-200: hsl(var(--border));
+    --uui-util-neutral-400: hsl(var(--muted-foreground));
+    --uui-util-neutral-500: hsl(var(--muted-foreground));
+    --uui-util-neutral-700: hsl(var(--secondary-foreground));
+    --uui-util-brand-50: hsl(var(--sidebar-accent));
+    --uui-util-brand-100: hsl(var(--util-brand-100));
+    --uui-util-brand-200: hsl(var(--util-brand-200));
+    --uui-util-brand-400: hsl(var(--ring));
+    --uui-util-brand-500: hsl(var(--primary));
+    --uui-util-brand-700: hsl(var(--primary));
+    --uui-util-green-50: hsl(var(--status-running) / 0.12);
+    --uui-util-green-100: hsl(var(--status-running) / 0.18);
+    --uui-util-green-200: hsl(var(--status-running) / 0.32);
+    --uui-util-green-400: hsl(var(--status-running));
+    --uui-util-green-500: hsl(var(--status-running));
+    --uui-util-green-700: hsl(var(--status-running));
+    --uui-util-yellow-50: hsl(var(--status-pending) / 0.12);
+    --uui-util-yellow-100: hsl(var(--status-pending) / 0.18);
+    --uui-util-yellow-200: hsl(var(--status-pending) / 0.32);
+    --uui-util-yellow-400: hsl(var(--status-pending));
+    --uui-util-yellow-500: hsl(var(--status-pending));
+    --uui-util-yellow-700: hsl(var(--status-pending));
+    --uui-util-red-50: hsl(var(--destructive) / 0.1);
+    --uui-util-red-100: hsl(var(--destructive) / 0.16);
+    --uui-util-red-200: hsl(var(--destructive) / 0.3);
+    --uui-util-red-400: hsl(var(--destructive));
+    --uui-util-red-500: hsl(var(--destructive));
+    --uui-util-red-700: hsl(var(--destructive));
+  }
+
+  .dark,
+  .dark-mode {
+    color-scheme: dark;
+
+    /* Verbatim @valeon-org/ui 0.3.5 Dark HSL tokens */
+    --background: 145 12% 10%;
+    --foreground: 47 18% 87%;
+    --card: 145 10% 13%;
+    --card-foreground: 47 18% 87%;
+    --popover: 145 10% 13%;
+    --popover-foreground: 47 18% 87%;
+    --primary: 45 62% 60%;
+    --primary-foreground: 145 12% 10%;
+    --secondary: 145 8% 17%;
+    --secondary-foreground: 47 12% 78%;
+    --muted: 145 10% 14%;
+    --muted-foreground: 145 8% 64%;
+    --accent: 45 62% 60%;
+    --accent-foreground: 145 12% 10%;
+    --destructive: 0 62% 58%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 145 8% 20%;
+    --input: 145 8% 20%;
+    --ring: 45 62% 60%;
+    --chart-1: 45 62% 60%;
+    --chart-2: 117 42% 48%;
+    --chart-3: 47 30% 72%;
+    --chart-4: 145 20% 38%;
+    --chart-5: 145 10% 28%;
+    --sidebar: 145 14% 8%;
+    --sidebar-foreground: 47 18% 87%;
+    --sidebar-accent: 145 16% 14%;
+    --sidebar-accent-foreground: 45 62% 70%;
+    --sidebar-border: 145 12% 16%;
+
+    --status-running: 148 48% 55%;
+    --status-pending: 200 52% 59%;
+    --status-stopped: var(--muted-foreground);
+    --status-error: var(--destructive);
+
+    /* Hover, tooltip and brand-utility colours (themes override these) */
+    --brand-solid-hover: 45 62% 66%;
+    --destructive-solid-hover: 0 62% 64%;
+    --brand-text-hover: 45 62% 72%;
+    --destructive-text-hover: 0 62% 68%;
+    --tooltip-supporting: 145 10% 72%;
+    --util-brand-100: 145 16% 19%;
+    --util-brand-200: 45 62% 60% / 0.32;
+    --placeholder: 145 8% 64% / 0.75;
+
+    /* Untitled UI React semantic colour variables (Dark) */
+    --uui-bg-primary: hsl(var(--card));
+    --uui-bg-primary-hover: hsl(var(--secondary));
+    --uui-bg-primary-solid: hsl(var(--sidebar));
+    --uui-bg-secondary: hsl(var(--background));
+    --uui-bg-secondary-hover: hsl(var(--secondary));
+    --uui-bg-tertiary: hsl(var(--muted));
+    --uui-bg-active: hsl(var(--sidebar-accent));
+    --uui-bg-brand-primary: hsl(var(--sidebar-accent));
+    --uui-bg-brand-secondary: hsl(var(--sidebar-accent));
+    --uui-bg-brand-solid: hsl(var(--primary));
+    --uui-bg-brand-solid-hover: hsl(var(--brand-solid-hover));
+    --uui-bg-error-primary: hsl(var(--destructive) / 0.14);
+    --uui-bg-error-solid: hsl(var(--destructive));
+    --uui-bg-error-solid-hover: hsl(var(--destructive-solid-hover));
+    --uui-bg-warning-primary: hsl(var(--status-pending) / 0.14);
+    --uui-bg-success-primary: hsl(var(--status-running) / 0.14);
+
+    --uui-text-primary: hsl(var(--foreground));
+    --uui-text-secondary: hsl(var(--secondary-foreground));
+    --uui-text-secondary-hover: hsl(var(--foreground));
+    --uui-text-tertiary: hsl(var(--muted-foreground));
+    --uui-text-tertiary-hover: hsl(var(--foreground));
+    --uui-text-quaternary: hsl(var(--muted-foreground));
+    --uui-text-placeholder: hsl(var(--muted-foreground));
+    --uui-text-primary-on-brand: hsl(var(--primary-foreground));
+    --uui-text-brand-primary: hsl(var(--sidebar-accent-foreground));
+    --uui-text-brand-secondary: hsl(var(--primary));
+    --uui-text-brand-secondary-hover: hsl(var(--brand-text-hover));
+    --uui-text-error-primary: hsl(var(--destructive));
+    --uui-text-error-primary-hover: hsl(var(--destructive-text-hover));
+    --uui-text-success-primary: hsl(var(--status-running));
+    --uui-text-warning-primary: hsl(var(--status-pending));
+
+    --uui-border-primary: hsl(var(--input));
+    --uui-border-secondary: hsl(var(--border));
+    --uui-border-tertiary: hsl(var(--muted));
+    --uui-border-brand: hsl(var(--ring));
+    --uui-border-error: hsl(var(--destructive));
+    --uui-border-error-subtle: hsl(var(--destructive) / 0.5);
+
+    --uui-fg-primary: hsl(var(--foreground));
+    --uui-fg-secondary: hsl(var(--secondary-foreground));
+    --uui-fg-tertiary: hsl(var(--muted-foreground));
+    --uui-fg-quaternary: hsl(var(--muted-foreground));
+    --uui-fg-quaternary-hover: hsl(var(--foreground));
+    --uui-fg-white: hsl(var(--primary-foreground));
+    --uui-fg-brand-primary: hsl(var(--primary));
+    --uui-fg-brand-secondary: hsl(var(--ring));
+    --uui-fg-error-primary: hsl(var(--destructive));
+    --uui-fg-error-secondary: hsl(var(--destructive));
+    --uui-focus-ring: hsl(var(--ring));
+    --uui-tooltip-supporting: hsl(var(--tooltip-supporting));
+
+    /* Utility palette tokens for official Untitled UI badges & featured icons (Dark) */
+    --uui-util-neutral-50: hsl(var(--muted));
+    --uui-util-neutral-100: hsl(var(--secondary));
+    --uui-util-neutral-200: hsl(var(--border));
+    --uui-util-neutral-400: hsl(var(--muted-foreground));
+    --uui-util-neutral-500: hsl(var(--muted-foreground));
+    --uui-util-neutral-700: hsl(var(--secondary-foreground));
+    --uui-util-brand-50: hsl(var(--sidebar-accent));
+    --uui-util-brand-100: hsl(var(--util-brand-100));
+    --uui-util-brand-200: hsl(var(--util-brand-200));
+    --uui-util-brand-400: hsl(var(--ring));
+    --uui-util-brand-500: hsl(var(--primary));
+    --uui-util-brand-700: hsl(var(--sidebar-accent-foreground));
+    --uui-util-green-50: hsl(var(--status-running) / 0.14);
+    --uui-util-green-100: hsl(var(--status-running) / 0.22);
+    --uui-util-green-200: hsl(var(--status-running) / 0.34);
+    --uui-util-green-400: hsl(var(--status-running));
+    --uui-util-green-500: hsl(var(--status-running));
+    --uui-util-green-700: hsl(var(--status-running));
+    --uui-util-yellow-50: hsl(var(--status-pending) / 0.14);
+    --uui-util-yellow-100: hsl(var(--status-pending) / 0.22);
+    --uui-util-yellow-200: hsl(var(--status-pending) / 0.34);
+    --uui-util-yellow-400: hsl(var(--status-pending));
+    --uui-util-yellow-500: hsl(var(--status-pending));
+    --uui-util-yellow-700: hsl(var(--status-pending));
+    --uui-util-red-50: hsl(var(--destructive) / 0.14);
+    --uui-util-red-100: hsl(var(--destructive) / 0.22);
+    --uui-util-red-200: hsl(var(--destructive) / 0.34);
+    --uui-util-red-400: hsl(var(--destructive));
+    --uui-util-red-500: hsl(var(--destructive));
+    --uui-util-red-700: hsl(var(--destructive));
+  }
+}
+
+@theme inline {
+  --font-sans:
+    "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-body:
+    "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-display:
+    "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono:
+    "JetBrains Mono", "Geist Mono", ui-monospace, SFMono-Regular, Menlo,
+    monospace;
+
+  /* Untitled UI typography scale */
+  --text-md: 1rem;
+  --text-md--line-height: 1.5rem;
+  --text-display-xs: 1.5rem;
+  --text-display-xs--line-height: 2rem;
+
+  /* Untitled UI skeuomorphic & elevation shadows */
+  --shadow-xs: 0px 1px 2px rgba(0, 0, 0, 0.05);
+  --shadow-skeuomorphic:
+    0px 0px 0px 1px rgba(0, 0, 0, 0.18) inset,
+    0px -2px 0px 0px rgba(0, 0, 0, 0.06) inset;
+  --shadow-xs-skeuomorphic: var(--shadow-skeuomorphic), var(--shadow-xs);
+
+  /* Direct @valeon-org/ui semantic utilities */
+  --color-background: hsl(var(--background));
+  --color-foreground: hsl(var(--foreground));
+  --color-card: hsl(var(--card));
+  --color-card-foreground: hsl(var(--card-foreground));
+  --color-popover: hsl(var(--popover));
+  --color-popover-foreground: hsl(var(--popover-foreground));
+  --color-primary: hsl(var(--primary));
+  --color-primary-foreground: hsl(var(--primary-foreground));
+  --color-secondary: hsl(var(--secondary));
+  --color-secondary-foreground: hsl(var(--secondary-foreground));
+  --color-muted: hsl(var(--muted));
+  --color-muted-foreground: hsl(var(--muted-foreground));
+  --color-accent: hsl(var(--accent));
+  --color-accent-foreground: hsl(var(--accent-foreground));
+  --color-destructive: hsl(var(--destructive));
+  --color-destructive-foreground: hsl(var(--destructive-foreground));
+  --color-border: hsl(var(--border));
+  --color-input: hsl(var(--input));
+  --color-ring: hsl(var(--ring));
+  --color-sidebar: hsl(var(--sidebar));
+  --color-sidebar-foreground: hsl(var(--sidebar-foreground));
+  --color-sidebar-accent: hsl(var(--sidebar-accent));
+  --color-sidebar-accent-foreground: hsl(var(--sidebar-accent-foreground));
+  --color-sidebar-border: hsl(var(--sidebar-border));
+  --color-input-placeholder: hsl(var(--placeholder));
+
+  /* FleetDeck status tokens */
+  --color-status-running: hsl(var(--status-running));
+  --color-status-pending: hsl(var(--status-pending));
+  --color-status-stopped: hsl(var(--status-stopped));
+  --color-status-error: hsl(var(--status-error));
+
+  /* Official Untitled UI background property utilities */
+  --background-color-primary: var(--uui-bg-primary);
+  --background-color-primary_hover: var(--uui-bg-primary-hover);
+  --background-color-primary_alt: var(--uui-bg-primary);
+  --background-color-primary-solid: var(--uui-bg-primary-solid);
+  --background-color-secondary: var(--uui-bg-secondary);
+  --background-color-secondary_hover: var(--uui-bg-secondary-hover);
+  --background-color-secondary_alt: var(--uui-bg-secondary);
+  --background-color-tertiary: var(--uui-bg-tertiary);
+  --background-color-active: var(--uui-bg-active);
+  --background-color-brand-primary: var(--uui-bg-brand-primary);
+  --background-color-brand-primary_alt: var(--uui-bg-brand-primary);
+  --background-color-brand-secondary: var(--uui-bg-brand-secondary);
+  --background-color-brand-solid: var(--uui-bg-brand-solid);
+  --background-color-brand-solid_hover: var(--uui-bg-brand-solid-hover);
+  --background-color-error-primary: var(--uui-bg-error-primary);
+  --background-color-error-secondary: var(--uui-bg-error-primary);
+  --background-color-error-solid: var(--uui-bg-error-solid);
+  --background-color-error-solid_hover: var(--uui-bg-error-solid-hover);
+  --background-color-warning-primary: var(--uui-bg-warning-primary);
+  --background-color-warning-secondary: var(--uui-bg-warning-primary);
+  --background-color-warning-solid: hsl(var(--status-pending));
+  --background-color-success-primary: var(--uui-bg-success-primary);
+  --background-color-success-secondary: var(--uui-bg-success-primary);
+  --background-color-success-solid: hsl(var(--status-running));
+  --background-color-secondary-solid: hsl(var(--foreground));
+
+  /* Official Untitled UI text property utilities */
+  --text-color-primary: var(--uui-text-primary);
+  --text-color-secondary: var(--uui-text-secondary);
+  --text-color-secondary_hover: var(--uui-text-secondary-hover);
+  --text-color-tertiary: var(--uui-text-tertiary);
+  --text-color-tertiary_hover: var(--uui-text-tertiary-hover);
+  --text-color-quaternary: var(--uui-text-quaternary);
+  --text-color-placeholder: var(--uui-text-placeholder);
+  --text-color-primary_on-brand: var(--uui-text-primary-on-brand);
+  --text-color-brand-primary: var(--uui-text-brand-primary);
+  --text-color-brand-secondary: var(--uui-text-brand-secondary);
+  --text-color-brand-secondary_hover: var(--uui-text-brand-secondary-hover);
+  --text-color-brand-tertiary: var(--uui-text-brand-secondary);
+  --text-color-error-primary: var(--uui-text-error-primary);
+  --text-color-error-primary_hover: var(--uui-text-error-primary-hover);
+  --text-color-success-primary: var(--uui-text-success-primary);
+  --text-color-warning-primary: var(--uui-text-warning-primary);
+  --text-color-tooltip-supporting-text: var(--uui-tooltip-supporting);
+
+  /* Official Untitled UI border / ring / outline utilities */
+  --border-color-primary: var(--uui-border-primary);
+  --border-color-secondary: var(--uui-border-secondary);
+  --border-color-secondary_alt: var(--uui-border-secondary);
+  --border-color-tertiary: var(--uui-border-tertiary);
+  --border-color-brand: var(--uui-border-brand);
+  --border-color-brand_alt: var(--uui-border-brand);
+  --border-color-error: var(--uui-border-error);
+  --border-color-error_subtle: var(--uui-border-error-subtle);
+
+  --ring-color-primary: var(--uui-border-primary);
+  --ring-color-secondary: var(--uui-border-secondary);
+  --ring-color-secondary_alt: var(--uui-border-secondary);
+  --ring-color-tertiary: var(--uui-border-tertiary);
+  --ring-color-brand: var(--uui-border-brand);
+  --ring-color-brand-solid: var(--uui-bg-brand-solid);
+  --ring-color-error: var(--uui-border-error);
+  --ring-color-error_subtle: var(--uui-border-error-subtle);
+
+  --outline-color-brand: var(--uui-focus-ring);
+  --outline-color-focus-ring: var(--uui-focus-ring);
+  --outline-color-error: var(--uui-border-error);
+
+  /* Official Untitled UI foreground & component colour tokens */
+  --color-fg-primary: var(--uui-fg-primary);
+  --color-fg-secondary: var(--uui-fg-secondary);
+  --color-fg-secondary_hover: var(--uui-fg-primary);
+  --color-fg-tertiary: var(--uui-fg-tertiary);
+  --color-fg-quaternary: var(--uui-fg-quaternary);
+  --color-fg-quaternary_hover: var(--uui-fg-quaternary-hover);
+  --color-fg-white: var(--uui-fg-white);
+  --color-fg-brand-primary: var(--uui-fg-brand-primary);
+  --color-fg-brand-primary_alt: var(--uui-fg-brand-primary);
+  --color-fg-brand-secondary: var(--uui-fg-brand-secondary);
+  --color-fg-brand-secondary_alt: var(--uui-fg-brand-secondary);
+  --color-fg-brand-secondary_hover: var(--uui-fg-brand-primary);
+  --color-fg-error-primary: var(--uui-fg-error-primary);
+  --color-fg-error-secondary: var(--uui-fg-error-secondary);
+  --color-fg-success-primary: hsl(var(--status-running));
+  --color-fg-warning-primary: hsl(var(--status-pending));
+  --color-featured-icon-light-fg-brand: var(--uui-fg-brand-primary);
+  --color-featured-icon-light-fg-gray: var(--uui-fg-secondary);
+  --color-featured-icon-light-fg-error: var(--uui-fg-error-primary);
+  --color-featured-icon-light-fg-success: hsl(var(--status-running));
+  --color-featured-icon-light-fg-warning: hsl(var(--status-pending));
+  --color-toggle-border: var(--uui-border-primary);
+  --color-toggle-slim-border_pressed: var(--uui-bg-brand-solid);
+  --color-toggle-slim-border_pressed-hover: var(--uui-bg-brand-solid-hover);
+
+  /* Utility palette tokens used by official Untitled UI Badges & FeaturedIcons */
+  --color-utility-neutral-50: var(--uui-util-neutral-50);
+  --color-utility-neutral-100: var(--uui-util-neutral-100);
+  --color-utility-neutral-200: var(--uui-util-neutral-200);
+  --color-utility-neutral-400: var(--uui-util-neutral-400);
+  --color-utility-neutral-500: var(--uui-util-neutral-500);
+  --color-utility-neutral-700: var(--uui-util-neutral-700);
+  --color-utility-brand-50: var(--uui-util-brand-50);
+  --color-utility-brand-100: var(--uui-util-brand-100);
+  --color-utility-brand-200: var(--uui-util-brand-200);
+  --color-utility-brand-400: var(--uui-util-brand-400);
+  --color-utility-brand-500: var(--uui-util-brand-500);
+  --color-utility-brand-700: var(--uui-util-brand-700);
+  --color-utility-green-50: var(--uui-util-green-50);
+  --color-utility-green-100: var(--uui-util-green-100);
+  --color-utility-green-200: var(--uui-util-green-200);
+  --color-utility-green-400: var(--uui-util-green-400);
+  --color-utility-green-500: var(--uui-util-green-500);
+  --color-utility-green-700: var(--uui-util-green-700);
+  --color-utility-yellow-50: var(--uui-util-yellow-50);
+  --color-utility-yellow-100: var(--uui-util-yellow-100);
+  --color-utility-yellow-200: var(--uui-util-yellow-200);
+  --color-utility-yellow-400: var(--uui-util-yellow-400);
+  --color-utility-yellow-500: var(--uui-util-yellow-500);
+  --color-utility-yellow-700: var(--uui-util-yellow-700);
+  --color-utility-red-50: var(--uui-util-red-50);
+  --color-utility-red-100: var(--uui-util-red-100);
+  --color-utility-red-200: var(--uui-util-red-200);
+  --color-utility-red-400: var(--uui-util-red-400);
+  --color-utility-red-500: var(--uui-util-red-500);
+  --color-utility-red-700: var(--uui-util-red-700);
+
+  /* Backwards-compatible FleetDeck semantic aliases */
+  --color-brand-100: var(--uui-bg-brand-primary);
+  --color-brand-500: var(--uui-focus-ring);
+  --color-brand-600: var(--uui-bg-brand-solid);
+  --color-brand-700: var(--uui-bg-brand-solid-hover);
+  --color-bg-primary: var(--uui-bg-primary);
+  --color-bg-secondary: var(--uui-bg-secondary);
+  --color-bg-tertiary: var(--uui-bg-tertiary);
+  --color-bg-active: var(--uui-bg-active);
+  --color-bg-brand-primary: var(--uui-bg-brand-primary);
+  --color-bg-success-primary: var(--uui-bg-success-primary);
+  --color-bg-warning-primary: var(--uui-bg-warning-primary);
+  --color-bg-error-primary: var(--uui-bg-error-primary);
+  --color-text-primary: var(--uui-text-primary);
+  --color-text-secondary: var(--uui-text-secondary);
+  --color-text-tertiary: var(--uui-text-tertiary);
+  --color-text-quaternary: var(--uui-text-quaternary);
+  --color-text-brand-primary: var(--uui-text-brand-primary);
+  --color-text-success-primary: var(--uui-text-success-primary);
+  --color-text-warning-primary: var(--uui-text-warning-primary);
+  --color-text-error-primary: var(--uui-text-error-primary);
+  --color-border-primary: var(--uui-border-primary);
+  --color-border-secondary: var(--uui-border-secondary);
+  --color-border-tertiary: var(--uui-border-tertiary);
+  --color-border-brand: var(--uui-border-brand);
+  --color-border-error: var(--uui-border-error);
+}

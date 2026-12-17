@@ -38,6 +38,28 @@
       "linter": {
         "enabled": false
       }
+    },
+    {
+      "includes": [
+        "src/mainview/components/base/**",
+        "src/mainview/components/application/**",
+        "src/mainview/components/foundations/**",
+        "src/mainview/components/shared-assets/**",
+        "src/mainview/utils/is-react-component.ts"
+      ],
+      "linter": {
+        "rules": {
+          "a11y": {
+            "noSvgWithoutTitle": "off",
+            "noRedundantAlt": "off",
+            "noStaticElementInteractions": "off",
+            "useKeyWithClickEvents": "off"
+          },
+          "suspicious": {
+            "noExplicitAny": "off"
+          }
+        }
+      }
     }
   ]
 }
