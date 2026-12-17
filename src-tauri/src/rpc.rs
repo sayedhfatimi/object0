@@ -1433,7 +1433,7 @@ pub(crate) async fn rpc_request(
 
             let (cached_version, cached_ready) = updater_cached_state(&app);
 
-            let updater = match configured_updater(&app) {
+            let updater = match configured_updater(&app, mode) {
                 Ok(updater) => updater,
                 Err(err) => {
                     let version = cached_version.unwrap_or(current_version);
