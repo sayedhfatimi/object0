@@ -58,63 +58,62 @@ pub(crate) async fn wait_for_folder_sync_wake(control: &FolderSyncTaskControl, p
     }
 }
 
-/// Serializes record-file writes with clearing a rule's records.
-static FOLDER_SYNC_RECORDS_LOCK: Mutex<()> = Mutex::new(());
+/// Each rule's record epoch, guarding record-file writes and clears: a rule's
+/// epoch moves on whenever its records are forgotten (repointed or removed).
+static FOLDER_SYNC_RECORD_EPOCHS: Mutex<std::collections::BTreeMap<String, u64>> =
+    Mutex::new(std::collections::BTreeMap::new());
 
-/// Writes a pass's record unless its rule's records are being forgotten.
-/// Repointing a rule sets `forget_records` on its task and then clears its
-/// records under the same lock, so a write lands before the clear and is
-/// erased, or comes after and is skipped: a pass can't leave a stale record
-/// behind. Other edits leave records alone, so a pass still finishing keeps
-/// recording what it did. Returns whether it wrote.
-pub(crate) fn write_folder_sync_record_unless_forgotten(
-    forget_records: &AtomicBool,
-    write: impl FnOnce() -> Result<(), String>,
-) -> Result<bool, String> {
-    let _guard = FOLDER_SYNC_RECORDS_LOCK
+fn record_epochs() -> std::sync::MutexGuard<'static, std::collections::BTreeMap<String, u64>> {
+    FOLDER_SYNC_RECORD_EPOCHS
         .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
-    if forget_records.load(Ordering::SeqCst) {
-        return Ok(false);
-    }
-    write().map(|()| true)
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
-/// Clears records under the record lock; see
-/// [`write_folder_sync_record_unless_forgotten`].
-pub(crate) fn clear_folder_sync_records_with(
+/// The rule's record epoch, which a pass takes before it loads the records.
+pub(crate) fn folder_sync_record_epoch(rule_id: &str) -> u64 {
+    record_epochs().get(rule_id).copied().unwrap_or(0)
+}
+
+/// Writes a pass's record if its rule's records haven't been forgotten since
+/// the pass took `epoch`. A write and a forget never overlap, so a write lands
+/// before the clear and is erased, or comes after and is skipped: no task,
+/// running or stopped, can leave a stale record behind. Returns whether it
+/// wrote.
+pub(crate) fn write_folder_sync_record_if_current(
+    rule_id: &str,
+    epoch: u64,
+    write: impl FnOnce() -> Result<(), String>,
+) -> Result<bool, String> {
+    let epochs = record_epochs();
+    if epochs.get(rule_id).copied().unwrap_or(0) != epoch {
+        return Ok(false);
+    }
+    let written = write().map(|()| true);
+    drop(epochs);
+    written
+}
+
+/// Forgets a rule's records: moves its epoch on, then clears them. Even if
+/// the clear fails, no pass that started earlier writes again.
+pub(crate) fn forget_folder_sync_records_with(
+    rule_id: &str,
     clear: impl FnOnce() -> Result<(), String>,
 ) -> Result<(), String> {
-    let _guard = FOLDER_SYNC_RECORDS_LOCK
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
-    clear()
+    let mut epochs = record_epochs();
+    *epochs.entry(rule_id.to_string()).or_insert(0) += 1;
+    let cleared = clear();
+    drop(epochs);
+    cleared
 }
 
 /// Stops a rule whose records no longer describe its folder or bucket, and
-/// clears them. Its running task writes no more records from here on.
+/// forgets them.
 pub(crate) fn stop_folder_sync_rule_forgetting_records(
     app: &AppHandle,
     rule_id: &str,
 ) -> Result<(), String> {
-    let control = {
-        let state = app.state::<AppState>();
-        let value = if let Ok(mut runtime) = lock_state(&state.folder_sync) {
-            runtime.tasks.remove(rule_id)
-        } else {
-            None
-        };
-        value
-    };
-    if let Some(control) = control {
-        control.forget_records.store(true, Ordering::SeqCst);
-        if let Ok(mut watcher) = control.watcher.lock() {
-            *watcher = None;
-        }
-        control.cancel_flag.store(true, Ordering::SeqCst);
-        wake_folder_sync_control(&control);
-    }
-    clear_folder_sync_records_with(|| remove_folder_sync_file_records(rule_id))
+    stop_folder_sync_rule(app, rule_id);
+    forget_folder_sync_records_with(rule_id, || remove_folder_sync_file_records(rule_id))
 }
 
 /// Lets an ending task release its rule: removes the rule's entry if it is
@@ -157,6 +156,9 @@ pub(crate) async fn run_folder_sync_once(
     let profile = profile_for_id(&state, &rule.profile_id)?;
     let client = to_s3_client(&profile)?;
 
+    // Taken before the records are loaded: if they are forgotten from here
+    // on, this pass writes none.
+    let record_epoch = folder_sync_record_epoch(&rule.id);
     let known_records = load_folder_sync_file_records(&rule.id);
     let plan = generate_folder_sync_diff_for_rule(rule, &client, &known_records).await?;
     let held_back_note = held_back_message(&plan.held_back, &plan.unreadable);
@@ -294,7 +296,7 @@ pub(crate) async fn run_folder_sync_once(
                     remote_size: remote_meta.content_length().unwrap_or(0).max(0),
                     synced_at: now_iso(),
                 };
-                write_folder_sync_record_unless_forgotten(&control.forget_records, || {
+                write_folder_sync_record_if_current(&rule.id, record_epoch, || {
                     update_folder_sync_file_record(&rule.id, record)
                 })?;
                 bytes_transferred += transferred.max(0);
@@ -385,7 +387,7 @@ pub(crate) async fn run_folder_sync_once(
                     remote_size: entry.remote_size.unwrap_or(transferred.max(0)),
                     synced_at: now_iso(),
                 };
-                write_folder_sync_record_unless_forgotten(&control.forget_records, || {
+                write_folder_sync_record_if_current(&rule.id, record_epoch, || {
                     update_folder_sync_file_record(&rule.id, record)
                 })?;
                 bytes_transferred += transferred.max(0);
@@ -423,7 +425,7 @@ pub(crate) async fn run_folder_sync_once(
 
         let local_path = local_root.join(relative_path);
         let _ = fs::remove_file(&local_path);
-        let _ = write_folder_sync_record_unless_forgotten(&control.forget_records, || {
+        let _ = write_folder_sync_record_if_current(&rule.id, record_epoch, || {
             remove_folder_sync_file_record(&rule.id, &entry.relative_path)
         });
 
@@ -454,7 +456,7 @@ pub(crate) async fn run_folder_sync_once(
         }
 
         for entry in &diff.delete_remote {
-            let _ = write_folder_sync_record_unless_forgotten(&control.forget_records, || {
+            let _ = write_folder_sync_record_if_current(&rule.id, record_epoch, || {
                 remove_folder_sync_file_record(&rule.id, &entry.relative_path)
             });
             completed += 1;
@@ -660,7 +662,6 @@ pub(crate) fn start_folder_sync_rule(app: &AppHandle, rule_id: &str) -> Result<(
     let control = FolderSyncTaskControl {
         cancel_flag: Arc::new(AtomicBool::new(false)),
         pause_flag: Arc::new(AtomicBool::new(false)),
-        forget_records: Arc::new(AtomicBool::new(false)),
         wake_tx: Arc::new(Mutex::new(None)),
         watcher: Arc::new(Mutex::new(None)),
     };
@@ -2044,62 +2045,61 @@ mod tests {
     }
 
     #[test]
-    fn a_pass_whose_records_are_forgotten_writes_none() {
-        let forget = AtomicBool::new(false);
-        let mut writes = 0;
+    fn a_pass_writes_records_only_while_its_rule_is_unchanged() {
+        let rule_id = "epoch-rule";
+        let mut store: Vec<&str> = Vec::new();
+        let epoch = folder_sync_record_epoch(rule_id);
+        let wrote = write_folder_sync_record_if_current(rule_id, epoch, || {
+            store.push("before");
+            Ok(())
+        });
+        assert_eq!(wrote, Ok(true));
+
+        // Repointed: the store is cleared, and the old pass's writes are skipped.
+        forget_folder_sync_records_with(rule_id, || {
+            store.clear();
+            Ok(())
+        })
+        .unwrap();
+        let wrote = write_folder_sync_record_if_current(rule_id, epoch, || {
+            store.push("stale");
+            Ok(())
+        });
+        assert_eq!(wrote, Ok(false));
+        assert!(store.is_empty());
+
+        // A pass that starts after the repoint writes as normal.
+        let fresh = folder_sync_record_epoch(rule_id);
+        assert_ne!(fresh, epoch);
+        let wrote = write_folder_sync_record_if_current(rule_id, fresh, || {
+            store.push("fresh");
+            Ok(())
+        });
+        assert_eq!(wrote, Ok(true));
+        assert_eq!(store, ["fresh"]);
+    }
+
+    #[test]
+    fn forgetting_one_rules_records_leaves_other_rules_alone() {
+        let epoch = folder_sync_record_epoch("other-rule");
+        forget_folder_sync_records_with("forgotten-rule", || Ok(())).unwrap();
         assert_eq!(
-            write_folder_sync_record_unless_forgotten(&forget, || {
-                writes += 1;
-                Ok(())
-            }),
+            write_folder_sync_record_if_current("other-rule", epoch, || Ok(())),
             Ok(true)
         );
-        forget.store(true, Ordering::SeqCst);
-        assert_eq!(
-            write_folder_sync_record_unless_forgotten(&forget, || {
-                writes += 1;
-                Ok(())
-            }),
-            Ok(false)
-        );
-        assert_eq!(writes, 1);
     }
 
     #[test]
-    fn no_record_survives_a_clear_racing_a_writer() {
-        use std::sync::Arc;
-        for _ in 0..50 {
-            let forget = Arc::new(AtomicBool::new(false));
-            let store = Arc::new(std::sync::Mutex::new(Vec::<u32>::new()));
-            let writer = {
-                let forget = forget.clone();
-                let store = store.clone();
-                std::thread::spawn(move || {
-                    for i in 0..200 {
-                        let _ = write_folder_sync_record_unless_forgotten(&forget, || {
-                            store.lock().unwrap().push(i);
-                            Ok(())
-                        });
-                    }
-                })
-            };
-            std::thread::yield_now();
-            forget.store(true, Ordering::SeqCst);
-            clear_folder_sync_records_with(|| {
-                store.lock().unwrap().clear();
-                Ok(())
-            })
-            .unwrap();
-            writer.join().unwrap();
-            assert!(store.lock().unwrap().is_empty());
-        }
-    }
-
-    #[test]
-    fn a_failed_clear_is_reported() {
+    fn a_failed_clear_is_reported_and_still_stops_old_writes() {
+        let rule_id = "failed-clear-rule";
+        let epoch = folder_sync_record_epoch(rule_id);
         assert_eq!(
-            clear_folder_sync_records_with(|| Err("disk full".into())),
+            forget_folder_sync_records_with(rule_id, || Err("disk full".into())),
             Err("disk full".to_string())
+        );
+        assert_eq!(
+            write_folder_sync_record_if_current(rule_id, epoch, || Ok(())),
+            Ok(false)
         );
     }
 
@@ -2108,7 +2108,6 @@ mod tests {
         let control = || FolderSyncTaskControl {
             cancel_flag: Arc::new(AtomicBool::new(false)),
             pause_flag: Arc::new(AtomicBool::new(false)),
-            forget_records: Arc::new(AtomicBool::new(false)),
             wake_tx: Arc::new(Mutex::new(None)),
             watcher: Arc::new(Mutex::new(None)),
         };
