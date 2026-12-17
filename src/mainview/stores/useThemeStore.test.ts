@@ -3,12 +3,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const KEY = "object0-theme";
 
 /** Load a fresh store after seeding localStorage, as the app does at start-up. */
-async function loadStore(stored?: unknown) {
+async function loadStore(
+  stored?: unknown,
+  others: Record<string, string> = {},
+) {
   vi.resetModules();
   localStorage.clear();
   if (stored !== undefined) {
     localStorage.setItem(KEY, JSON.stringify(stored));
   }
+  for (const [k, v] of Object.entries(others)) localStorage.setItem(k, v);
   const { useThemeStore } = await import("./useThemeStore");
   return useThemeStore;
 }
@@ -23,6 +27,47 @@ describe("useThemeStore", () => {
   it("starts on System with nothing saved", async () => {
     const store = await loadStore();
     expect(store.getState().theme).toBe("system");
+  });
+
+  // Owner, 2026-12-17: a v1.5.0 user who never changed the theme saved no
+  // theme key (zustand writes only on a change) and saw dark; they stay
+  // dark. v1.5.0 writes object0-ui on every launch and object0-tabs once a
+  // bucket is opened, so either marks an upgrade.
+  it("starts an upgrader with no saved theme on Dark", async () => {
+    for (const key of ["object0-ui", "object0-tabs"]) {
+      const store = await loadStore(undefined, {
+        [key]: JSON.stringify({ state: {}, version: 0 }),
+      });
+      expect(store.getState().theme, key).toBe("dark");
+    }
+  });
+
+  it("saves the first-run choice, so it holds on the next launch", async () => {
+    // Fresh install: System is saved, so the object0-ui the app writes on
+    // this launch doesn't turn the next launch into an "upgrade".
+    await loadStore();
+    const fresh = JSON.parse(localStorage.getItem(KEY) ?? "null");
+    const next = await loadStore(fresh, { "object0-ui": "{}" });
+    expect(next.getState().theme).toBe("system");
+
+    // Upgrader: Dark is saved.
+    await loadStore(undefined, { "object0-ui": "{}" });
+    const upgraded = JSON.parse(localStorage.getItem(KEY) ?? "null");
+    expect((await loadStore(upgraded)).getState().theme).toBe("dark");
+  });
+
+  it("keeps a saved light or dark choice whatever else is stored", async () => {
+    const others = { "object0-ui": "{}", "object0-tabs": "{}" };
+    const light = await loadStore(
+      { state: { theme: "light" }, version: 1 },
+      others,
+    );
+    expect(light.getState().theme).toBe("light");
+    const dark = await loadStore(
+      { state: { theme: "dark" }, version: 1 },
+      others,
+    );
+    expect(dark.getState().theme).toBe("dark");
   });
 
   it("loads a saved v1 (v1.5.0) choice as that mode", async () => {

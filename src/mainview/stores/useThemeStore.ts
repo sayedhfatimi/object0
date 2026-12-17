@@ -43,6 +43,37 @@ function migrateTheme(old: unknown): Theme {
   return old === "light-nord" ? "light" : "dark";
 }
 
+/**
+ * Keys v1.5.0 leaves behind: it writes object0-ui on every launch (the
+ * platform lookup) and object0-tabs once a bucket is opened.
+ */
+export const UPGRADE_SIGNAL_KEYS = ["object0-ui", "object0-tabs"] as const;
+
+/**
+ * The mode when no theme is saved. A v1.5.0 user who never changed the
+ * theme saved none and saw dark, so they stay Dark (owner, 2026-12-17); a
+ * fresh install starts on System. index.html's start-up script applies the
+ * same rule before first paint.
+ */
+export function unsavedThemeMode(storage: Pick<Storage, "getItem">): Theme {
+  return UPGRADE_SIGNAL_KEYS.some((key) => storage.getItem(key) !== null)
+    ? "dark"
+    : "system";
+}
+
+function readStorage(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+const hasSavedTheme = readStorage(THEME_STORE_KEY) !== null;
+const firstRunMode: Theme = hasSavedTheme
+  ? "system"
+  : unsavedThemeMode({ getItem: readStorage });
+
 function readColorTheme(value: unknown): ColorThemeId {
   return isColorThemeId(value) ? value : DEFAULT_COLOR_THEME;
 }
@@ -50,8 +81,9 @@ function readColorTheme(value: unknown): ColorThemeId {
 export const useThemeStore = create<ThemeState>()(
   persist(
     (set) => ({
-      // A fresh install follows the OS, as FleetDeck does.
-      theme: "system",
+      // A fresh install follows the OS, as FleetDeck does; an upgrader
+      // without a saved theme stays dark (see unsavedThemeMode).
+      theme: firstRunMode,
       colorTheme: DEFAULT_COLOR_THEME,
       toggle: () =>
         set((s) => ({
@@ -88,6 +120,13 @@ export const useThemeStore = create<ThemeState>()(
     },
   ),
 );
+
+// Save the first-run decision now: zustand writes only on a change, and the
+// app writes object0-ui on every launch, so an unsaved System would read as
+// an upgrade (Dark) on the next launch.
+if (!hasSavedTheme) {
+  useThemeStore.setState({ theme: firstRunMode });
+}
 
 /** The variant on screen, from the mode, the OS preference and the colour theme. */
 export function resolvedVariantOf(
