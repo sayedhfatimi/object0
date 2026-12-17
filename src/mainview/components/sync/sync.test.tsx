@@ -47,13 +47,7 @@ describe("FolderSyncPanel", () => {
     expect(useUIStore.getState().folderSyncPanelOpen).toBe(true);
     expect(dialogs()[0]?.contains(document.activeElement)).toBe(true);
 
-    // Focus returns to a titled button, whose tooltip (if shown) takes the
-    // next Escape before the panel does.
-    if (document.querySelector("[role=tooltip]")) {
-      await key({ key: "Escape" }, document.activeElement as Element);
-      expect(useUIStore.getState().folderSyncPanelOpen).toBe(true);
-    }
-
+    // The next Escape closes the panel: no tooltip takes it.
     await key({ key: "Escape" }, document.activeElement as Element);
     expect(useUIStore.getState().folderSyncPanelOpen).toBe(false);
   });

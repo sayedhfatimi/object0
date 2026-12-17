@@ -1,14 +1,8 @@
-import {
-  type MouseEventHandler,
-  type ReactNode,
-  useEffect,
-  useState,
-} from "react";
+import { type MouseEventHandler, type ReactNode, useCallback } from "react";
 import {
   Button as UuiButton,
   type ButtonProps as UuiButtonProps,
 } from "@/components/base/buttons/button";
-import { Tooltip } from "@/components/base/tooltip/tooltip";
 import { cn } from "@/lib/utils";
 
 /**
@@ -67,9 +61,9 @@ export interface ButtonProps {
   disabled?: boolean;
   type?: "button" | "submit" | "reset";
   /**
-   * Hover hint. react-aria's Button drops the native `title` attribute, so
-   * the hint is drawn as an Untitled UI tooltip instead, on hover only as a
-   * native title was (a focus-opened tooltip would take the next Escape).
+   * Native hover hint, as before. react-aria's Button filters `title` out of
+   * its DOM props, so it is set on the element directly: it keeps naming
+   * icon buttons, shows on disabled buttons, and never takes a key press.
    */
   title?: string;
   id?: string;
@@ -101,20 +95,17 @@ export function Button({
   ...rest
 }: ButtonProps) {
   const isIcon = size.startsWith("icon");
-  const [hovered, setHovered] = useState(false);
-  const [showHint, setShowHint] = useState(false);
-  useEffect(() => {
-    if (!hovered) {
-      setShowHint(false);
-      return;
-    }
-    const timer = setTimeout(() => setShowHint(true), 500);
-    return () => clearTimeout(timer);
-  }, [hovered]);
+  const titleRef = useCallback(
+    (el: HTMLButtonElement | null) => {
+      if (!el) return;
+      if (title) el.setAttribute("title", title);
+      else el.removeAttribute("title");
+    },
+    [title],
+  );
   const button = (
     <UuiButton
       {...rest}
-      aria-label={rest["aria-label"] ?? (isIcon ? title : undefined)}
       // react-aria stops press events bubbling; a native button let them
       // reach parent handlers (rows, cards), so keep that. onClick can still
       // call stopPropagation.
@@ -122,7 +113,7 @@ export function Button({
       onPressEnd={continuePropagation}
       onPressUp={continuePropagation}
       onPress={continuePropagation}
-      onHoverChange={title ? setHovered : undefined}
+      {...({ ref: titleRef } as Record<string, unknown>)}
       type={type}
       color={VARIANT_TO_COLOR[variant]}
       size="sm"
@@ -143,10 +134,5 @@ export function Button({
       {children}
     </UuiButton>
   );
-  if (!title) return button;
-  return (
-    <Tooltip title={title} isOpen={showHint} onOpenChange={() => {}}>
-      {button}
-    </Tooltip>
-  );
+  return button;
 }

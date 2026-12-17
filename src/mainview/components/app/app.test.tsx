@@ -73,51 +73,23 @@ describe("Button", () => {
     expect(onClick).not.toHaveBeenCalled();
   });
 
-  it("names an icon button by its title", async () => {
+  it("keeps its title as the native attribute, even when disabled", async () => {
     const { container } = await render(
-      <Button size="icon-sm" title="Refresh Buckets">
-        R
-      </Button>,
-    );
-    expect(container.querySelector("button")?.getAttribute("aria-label")).toBe(
-      "Refresh Buckets",
-    );
-  });
-
-  it("shows its title as a tooltip on hover, not on focus", async () => {
-    vi.useFakeTimers();
-    try {
-      const { container } = await render(
-        <Button title="Refresh Buckets" aria-label="Refresh">
+      <>
+        <Button size="icon-sm" title="Refresh Buckets">
           R
-        </Button>,
-      );
-      const button = container.querySelector("button") as HTMLButtonElement;
-      await act(async () => {
-        button.focus();
-        vi.advanceTimersByTime(1000);
-      });
-      expect(document.body.textContent).not.toContain("Refresh Buckets");
-      await act(async () => {
-        // React derives pointerenter from pointerover with a relatedTarget.
-        button.dispatchEvent(
-          new PointerEvent("pointerover", {
-            bubbles: true,
-            pointerType: "mouse",
-            relatedTarget: document.body,
-          }),
-        );
-      });
-      await act(async () => {
-        vi.advanceTimersByTime(600);
-      });
-      expect(document.body.textContent).toContain("Refresh Buckets");
-    } finally {
-      vi.useRealTimers();
-    }
+        </Button>
+        <Button size="sm" disabled title="Select object(s) to delete">
+          Delete
+        </Button>
+      </>,
+    );
+    const [icon, disabled] = container.querySelectorAll("button");
+    expect(icon.getAttribute("title")).toBe("Refresh Buckets");
+    expect(disabled.getAttribute("title")).toBe("Select object(s) to delete");
   });
 
-  it("leaves Escape to the overlay when focus returns to it", async () => {
+  it("leaves Escape to the dialog while a titled button is hovered", async () => {
     const onClose = vi.fn();
     await render(
       <ModalDialog open onClose={onClose} title="Panel">
@@ -126,8 +98,18 @@ describe("Button", () => {
         </Button>
       </ModalDialog>,
     );
+    const button = q('button[title="Close panel"]');
     await act(async () => {
-      await new Promise((r) => setTimeout(r, 60));
+      button.dispatchEvent(
+        new PointerEvent("pointerover", {
+          bubbles: true,
+          pointerType: "mouse",
+          relatedTarget: document.body,
+        }),
+      );
+    });
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 700));
     });
     await key({ key: "Escape" }, document.activeElement as Element);
     expect(onClose).toHaveBeenCalledTimes(1);
@@ -237,7 +219,11 @@ describe("ConfirmDialog", () => {
         onClose={onClose}
       />,
     );
-    expect(q("[role=alertdialog]")).toBeTruthy();
+    const alert = q("[role=alertdialog]");
+    const describedBy = alert.getAttribute("aria-describedby");
+    expect(
+      describedBy && document.getElementById(describedBy)?.textContent,
+    ).toBe("Sure?");
     await act(async () => {
       await new Promise((r) => setTimeout(r, 60));
     });
@@ -376,15 +362,17 @@ describe("Checkbox and Switch", () => {
 
   it("let a click on a row's checkbox reach the row", async () => {
     const row = vi.fn();
+    const onChange = vi.fn();
     const { container } = await render(
       // biome-ignore lint/a11y/noStaticElementInteractions: test row
       // biome-ignore lint/a11y/useKeyWithClickEvents: test row
       <div onClick={row}>
-        <Checkbox checked={false} onCheckedChange={() => {}} aria-label="a" />
+        <Checkbox checked={false} onCheckedChange={onChange} aria-label="a" />
       </div>,
     );
     await mouseClick(container.querySelector("label") as Element);
     expect(row).toHaveBeenCalled();
+    expect(onChange).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -412,7 +400,7 @@ describe("Popover", () => {
 
   it("opens from its trigger and closes on Escape", async () => {
     await render(<Harness onOutside={() => {}} />);
-    await press(q('button[aria-label="Toggle Jobs Panel"]'));
+    await press(q('button[title="Toggle Jobs Panel"]'));
     expect(document.body.textContent).toContain("Panel body");
     await key({ key: "Escape" }, q("[role=dialog]"));
     expect(document.body.textContent).not.toContain("Panel body");
@@ -421,7 +409,7 @@ describe("Popover", () => {
   it("closes on an outside click that still reaches its target", async () => {
     const onOutside = vi.fn();
     await render(<Harness onOutside={onOutside} />);
-    await press(q('button[aria-label="Toggle Jobs Panel"]'));
+    await press(q('button[title="Toggle Jobs Panel"]'));
     const elsewhere = [...document.body.querySelectorAll("button")].find(
       (b) => b.textContent === "Elsewhere",
     ) as HTMLButtonElement;
