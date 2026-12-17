@@ -1,0 +1,57 @@
+# Troubleshooting
+
+This page collects common problems and what to do about them. If yours isn't here, open an issue on [GitHub](https://github.com/sayedhfatimi/object0/issues).
+
+## Installing and starting
+
+**macOS says object0 can't be opened.** The macOS builds aren't signed with an Apple Developer ID. Open object0 from **System Settings → Privacy & Security**, where macOS offers to open it anyway.
+
+**Windows SmartScreen warns about an unrecognised app.** Choose **More info → Run anyway**.
+
+**The AppImage won't start.** Make it executable first: `chmod +x object0_*.AppImage`.
+
+## The vault
+
+**object0 asks for the passphrase every time.** Either **Remember in OS keychain** was off the last time you unlocked (unlocking with it off removes a stored passphrase), or the keychain isn't available. **Stored Passphrase** in [Settings](settings.md) says which. On Linux, the keychain needs a Secret Service provider such as GNOME Keyring or KWallet, installed and unlocked.
+
+**I forgot my passphrase.** Use **Forgot passphrase?** on the unlock screen and enter your recovery key; you then set a new passphrase and get a new recovery key. See [Security model](security.md#the-recovery-key).
+
+**I lost both the passphrase and the recovery key.** The vault can't be decrypted. Use the **Reset** tab on the recovery screen to delete it and start again; your buckets aren't affected, and you add your profiles again. See [Security model](security.md#starting-over).
+
+## Connecting
+
+**Test Connection fails.** Check the access key and secret, the region, and (for R2, Spaces, MinIO, Backblaze and Custom) the endpoint, including `https://` or `http://`. Replace any placeholder left in the endpoint, such as `<account-id>`. For Backblaze, the region must match the bucket's. The message under the form is the provider's own error.
+
+**I can't see my buckets.** Check the right profile is selected in the sidebar, then refresh its bucket list. If the key isn't allowed to list buckets (common with R2 tokens scoped to one bucket), set the profile's **Default Bucket**: object0 then shows that bucket instead. See [Providers](providers.md#the-default-bucket).
+
+**Google Cloud Storage doesn't connect.** A Google Cloud Storage profile has no endpoint in this version, so its requests go to Amazon. Use a **Custom S3-Compatible** profile with the endpoint `https://storage.googleapis.com` and your HMAC key. See [Providers](providers.md#endpoint-and-region).
+
+**A self-hosted service fails with a host or DNS error.** It may need path-style addressing: use **MinIO** or **Custom S3-Compatible**. See [Providers](providers.md#path-style-addressing).
+
+## Files and transfers
+
+**I dragged files onto the list and nothing uploaded.** Drag and drop doesn't upload in this version. Use **Upload** or **Upload Folder**.
+
+**I deleted a folder but its files are still there.** Deleting a folder deletes only its marker object. Open the folder, select its contents and delete those. See [Browsing and transfers](browsing-and-transfers.md#deleting).
+
+**A transfer seems stuck.** Open the [jobs panel](jobs.md) (`Ctrl+J`) to see its progress or error, and cancel it if needed. Jobs wait in a queue when the number running reaches **Concurrent Jobs**.
+
+**A shared link downloads the file instead of showing it.** Files uploaded with object0 have no content type set, so browsers download them. See [Sharing](sharing.md#what-the-recipient-sees).
+
+**My share history is empty.** **Persist Share History** is off by default, and the history only records links while it is on. See [Sharing](sharing.md#share-history).
+
+## Sync
+
+**Object sync didn't do what its behaviour's name says.** In this version the behaviour labels don't match what they do; the preview is accurate. See [Sync](sync.md#behaviours).
+
+**Live sync keeps reporting the same conflict.** With **Keep both**, nothing is copied for a file changed on both sides, and the conflict is reported on every pass until the two sides match. Make them match yourself, or change the rule's conflict resolution. See [Sync](sync.md#conflict-resolution).
+
+**Live sync stopped.** Rules run only while the vault is unlocked: locking the vault, or quitting from the tray, stops them. Unlock to start them again.
+
+**object0 is still running after I closed the window.** A live folder sync rule is running, so object0 stays in the tray to keep syncing. Use **Quit** in the tray menu to exit. See [Tray and window](tray-and-window.md#closing-the-window).
+
+## Updates
+
+**There is no update button, only a notice.** This copy was installed from a `.deb` or `.rpm` (or the AUR), so your package manager updates it. See [Updates](updates.md#package-manager-installs).
+
+**My copy never mentions updates.** Standalone Linux and Windows binaries and builds from source don't check. See [Updates](updates.md#copies-that-never-check).

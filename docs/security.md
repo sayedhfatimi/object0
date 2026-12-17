@@ -1,0 +1,55 @@
+# Security model
+
+This page explains where object0 keeps your storage keys, how they are encrypted, what the OS keychain and the recovery key add, and what the app's interface can and can't see.
+
+object0 has no server and sends no telemetry. Your keys go from the vault on your computer to your storage provider, and nowhere else.
+
+## The vault
+
+Every profile, keys included, is stored in one encrypted file, `vault.enc`, in object0's configuration folder:
+
+| System | Folder |
+|---|---|
+| macOS | `~/Library/Application Support/object0/` |
+| Linux | `~/.config/object0/` |
+| Windows | `%USERPROFILE%\.config\object0\` |
+
+The vault is encrypted with AES-256-GCM. The key is derived from your passphrase with PBKDF2-HMAC-SHA512 over 600,000 iterations and a random 32-byte salt, and each save uses a fresh random 12-byte nonce. A wrong passphrase fails to decrypt; there is no other check.
+
+The same folder holds files that aren't secret and aren't encrypted: `favorites.json` (your pinned buckets), `folder-sync-rules.json` and the `folder-sync/` folder (live sync rules and what each has synced), and `job-history.json` (finished transfers). Your settings and open tabs are kept in the app's own web storage.
+
+## What the interface sees
+
+object0's window is a web view; the work happens in its native Rust side. The vault is decrypted in the native side's memory only. The window receives each profile's name, provider, endpoint, region and default bucket, never its access key or secret. Requests to your provider, signed share links and transfers are all made by the native side.
+
+Locking the vault clears the decrypted profiles and the key from memory and stops every live folder sync rule.
+
+## The OS keychain
+
+**Remember in OS keychain** stores your passphrase in the system's credential store: the macOS Keychain, the Windows Credential Manager, or a Secret Service provider such as GNOME Keyring or KWallet on Linux. It is saved under the service `com.object0.vault`.
+
+With a passphrase stored, object0 unlocks the vault at launch without asking. Anyone who can use your logged-in account can then open object0 unlocked, so leave it off on a shared account.
+
+To remove it, use **Forget Stored Passphrase** in [Settings](settings.md), or unlock once with **Remember in OS keychain** off. If the stored passphrase stops working (for example after you changed it on another copy of the vault), object0 removes it and asks for the passphrase.
+
+## The recovery key
+
+Creating a vault also creates a recovery key: 24 characters in six groups of four, drawn from capital letters and digits without the easily confused `I`, `O`, `0` and `1`. The vault keeps a second encrypted copy of its contents under a key derived from the recovery key, so either one opens it.
+
+To use it, choose **Forgot passphrase?** on the unlock screen, then enter the recovery key. object0 opens the vault, removes any stored passphrase, and asks you to set a new passphrase straight away. Setting it also creates a **new** recovery key, shown once; the old one stops working.
+
+The new-passphrase step after recovery is the only place object0 changes a passphrase. There is no separate "change passphrase" setting.
+
+Vaults created by very early versions of object0 may have no recovery key; the recovery screen says so.
+
+## Starting over
+
+If you have lost both the passphrase and the recovery key, the vault can't be decrypted, by you or anyone else. The recovery screen's **Reset** tab deletes the vault and every profile in it (type `DELETE` to confirm) so you can create a new one. Your buckets and their contents aren't touched; only the profiles stored on this computer are lost, and you add them again with your provider keys.
+
+## Share links
+
+A share link is a presigned URL: anyone who has it can download that one file until it expires, without your keys. See [Sharing](sharing.md). Send links only to people you mean to give the file to.
+
+## Updates
+
+Updates are downloaded from the project's GitHub releases and checked against a signing key built into the app before they are installed. See [Updates](updates.md).

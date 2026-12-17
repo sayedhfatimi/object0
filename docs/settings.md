@@ -1,0 +1,26 @@
+# Settings
+
+This page lists every setting, its default and what it changes. Open settings with the settings button in the top bar or `Ctrl+,`; changes apply straight away.
+
+| Section | Setting | Choices | Default | More |
+|---|---|---|---|---|
+| Appearance | Theme | Dark, Light | Dark | [Appearance](appearance.md) |
+| Appearance | Colour theme | Valeon, Dracula, Nord, Gruvbox, One Dark Pro, GitHub, Solarized, Ayu, Catppuccin, Everforest | Valeon | [Appearance](appearance.md#colour-themes) |
+| Appearance | Default View | Table, Grid | Table | [Browsing and transfers](browsing-and-transfers.md#folders-and-the-file-list) |
+| Browsing | Page Size | 25, 50, 100, 250 | 100 | [Browsing and transfers](browsing-and-transfers.md#folders-and-the-file-list) |
+| Notifications | Desktop Notifications | on, off | on | [Jobs](jobs.md#notifications) |
+| Privacy | Persist Share History | on, off | off | [Sharing](sharing.md#share-history) |
+| Transfers | Concurrent Jobs | 1, 2, 3, 5, 8, 10 | 3 | [Jobs](jobs.md#how-many-run-at-once) |
+| Vault | Stored Passphrase | status, and **Forget Stored Passphrase** | — | [Security model](security.md#the-os-keychain) |
+
+**Stored Passphrase** shows whether a passphrase is saved in the OS keychain, or that the keychain isn't available. **Forget Stored Passphrase** removes it, so the next launch asks for the passphrase.
+
+## Remembered without a setting
+
+object0 also remembers, without a setting for them: whether the sidebar is collapsed, the sync type chosen for the **Sync** button, your open tabs and the folder each one is in, and the live sync panel's layout.
+
+## Where settings live
+
+Settings are kept in the app's own web storage on this computer, separate from the vault, and aren't encrypted; none of them is secret. Live folder sync rules, favourites and job history are files in object0's configuration folder: see [Security model](security.md#the-vault).
+
+There is no "change passphrase" setting: see [Security model](security.md#the-recovery-key).
