@@ -217,7 +217,7 @@ const JobItemInner = function JobItemInner({ job }: JobItemProps) {
                     className={cn(
                       "h-full transition-all",
                       job.status === "running"
-                        ? "bg-linear-to-r from-primary to-info"
+                        ? "bg-linear-to-r from-brand-solid to-info"
                         : "bg-brand-solid/60",
                     )}
                   />

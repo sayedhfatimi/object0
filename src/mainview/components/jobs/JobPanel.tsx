@@ -134,7 +134,7 @@ export function JobPanel() {
               <div className="relative h-1.5 w-full overflow-hidden rounded-full bg-muted/80">
                 <div
                   style={{ width: `${bulkPercent}%` }}
-                  className="absolute inset-y-0 left-0 rounded-full bg-linear-to-r from-primary to-info transition-[width] duration-300 ease-out"
+                  className="absolute inset-y-0 left-0 rounded-full bg-linear-to-r from-brand-solid to-info transition-[width] duration-300 ease-out"
                 />
               </div>
             </div>
