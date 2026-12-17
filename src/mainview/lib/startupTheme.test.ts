@@ -5,6 +5,7 @@ import {
   COLOR_THEMES,
   type ColorTheme,
   cssVarsFor,
+  hslToHex,
   resolveVariant,
   SNAPSHOT_KEY,
   storeThemeSnapshot,
@@ -69,7 +70,7 @@ const valeon = (dark: boolean) => ({
   dark,
   classes: dark ? ["dark", "dark-mode"] : [],
   vars: {},
-  background: dark ? "#161D19" : "#F2F8F4",
+  background: VALEON_WINDOW_BACKGROUND[dark ? "dark" : "light"],
   colorScheme: dark ? "dark" : "light",
 });
 
@@ -137,10 +138,20 @@ describe("index.html start-up script", () => {
     ).toEqual(valeon(true));
   });
 
-  it("paints Valeon's window backgrounds", () => {
+  it("paints Valeon's window backgrounds, the stylesheet's --background", () => {
+    const css = readFileSync(
+      path.resolve(process.cwd(), "src/mainview/styles/uui-theme.css"),
+      "utf8",
+    );
+    const background = (selector: RegExp) => {
+      const start = css.search(selector);
+      const body = css.slice(css.indexOf("{", start), css.indexOf("}", start));
+      const value = body.match(/--background:\s*([^;]+);/)?.[1] ?? "";
+      return hslToHex(value.trim());
+    };
     expect(VALEON_WINDOW_BACKGROUND).toEqual({
-      dark: "#161D19",
-      light: "#F2F8F4",
+      light: background(/:root\s*\{/),
+      dark: background(/\.dark,\s*\.dark-mode\s*\{/),
     });
   });
 

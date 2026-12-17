@@ -30,9 +30,9 @@ describe("ThemeModeGroup", () => {
     useThemeStore.setState({ colorTheme: "nord" });
     const { container } = await render(<ThemeModeGroup />);
     expect(button(container, "Light").disabled).toBe(true);
+    expect(button(container, "Dark").disabled).toBe(true);
+    expect(button(container, "System").disabled).toBe(true);
     expect(container.textContent).toContain("Nord has only a dark variant");
-    await press(button(container, "Light"));
-    expect(useThemeStore.getState().theme).toBe("system");
   });
 
   it("draws icons only, named for screen readers, when compact", async () => {
