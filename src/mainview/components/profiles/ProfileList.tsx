@@ -54,7 +54,7 @@ export function ProfileList({
             <button
               type="button"
               title={p.name}
-              className={`flex w-full items-center gap-2 rounded-none px-3 py-1.5 text-sm transition-colors duration-150 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-2 ${
+              className={`group/profile flex w-full items-center gap-2 rounded-none px-3 py-1.5 text-sm transition-colors duration-150 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-2 ${
                 p.id === activeId
                   ? "bg-sidebar-accent text-sidebar-accent-foreground"
                   : "text-sidebar-foreground"
@@ -73,7 +73,9 @@ export function ProfileList({
                     in every theme (contrastInventory o0-* rows). */}
                 <span
                   className={`inline-flex items-center gap-1 rounded-full px-1.5 py-px text-[9px] leading-tight ring-1 ring-current/30 ring-inset ${
-                    p.id === activeId ? "" : "opacity-85"
+                    p.id === activeId
+                      ? ""
+                      : "opacity-85 group-hover/profile:opacity-100"
                   }`}
                 >
                   <span className="inline-block h-1.5 w-1.5 rounded-full bg-current" />

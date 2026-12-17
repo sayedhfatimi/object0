@@ -61,7 +61,13 @@ export function SidebarFavorites({
                 <div className="min-w-0 flex-1 text-left group-data-[collapsible=icon]:hidden">
                   <span className="block truncate">{fav.bucket}</span>
                   {profile && (
-                    <span className="block truncate text-[11px] text-foreground/40">
+                    <span
+                      className={`block truncate text-[11px] ${
+                        isActive
+                          ? "text-sidebar-accent-foreground"
+                          : "text-sidebar-foreground/85"
+                      }`}
+                    >
                       {profile.name}
                     </span>
                   )}

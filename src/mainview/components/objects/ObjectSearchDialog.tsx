@@ -100,7 +100,7 @@ export function ObjectSearchDialog() {
                     setOpen(false);
                   }}
                 >
-                  <IconFolder className="size-4 text-warning" />
+                  <IconFolder className="size-4 text-warning group-data-[selected=true]/command-item:text-sidebar-accent-foreground" />
                   <span className="flex-1 truncate">
                     {folderName(p.prefix)}/
                   </span>
@@ -120,7 +120,7 @@ export function ObjectSearchDialog() {
                     setOpen(false);
                   }}
                 >
-                  <IconFile className="size-4 text-foreground/60" />
+                  <IconFile className="size-4 text-foreground/60 group-data-[selected=true]/command-item:text-sidebar-accent-foreground" />
                   <span className="flex-1 truncate">{getFileName(o.key)}</span>
                 </CommandItem>
               ))}

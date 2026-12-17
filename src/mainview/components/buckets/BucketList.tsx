@@ -99,13 +99,13 @@ export function BucketList({
       {/* Pinned section */}
       {pinned.length > 0 && (
         <>
-          <li className="flex items-center gap-1 px-3 py-1 text-[10px] text-muted-foreground/60 group-data-[collapsible=icon]:hidden">
+          <li className="flex items-center gap-1 px-3 py-1 text-[10px] text-sidebar-foreground/85 group-data-[collapsible=icon]:hidden">
             <IconStar className="size-2.5" />
             Pinned
           </li>
           {pinned.map((b) => renderBucket(b, true))}
           {unpinned.length > 0 && (
-            <li className="px-3 py-1 text-[10px] text-muted-foreground/60 group-data-[collapsible=icon]:hidden">
+            <li className="px-3 py-1 text-[10px] text-sidebar-foreground/85 group-data-[collapsible=icon]:hidden">
               All Buckets
             </li>
           )}
