@@ -69,9 +69,7 @@ pub(crate) async fn run_folder_sync_once(
 
     let known_records = load_folder_sync_file_records(&rule.id);
     let plan = generate_folder_sync_diff_for_rule(rule, &client, &known_records).await?;
-    if let Some(message) = held_back_message(&plan.held_back, &plan.unreadable) {
-        emit_folder_sync_error_event(app, &rule.id, &message);
-    }
+    let held_back_note = held_back_message(&plan.held_back, &plan.unreadable);
     let diff = plan.diff;
     for conflict in &diff.conflicts {
         emit_folder_sync_conflict_event(app, &rule.id, conflict);
@@ -88,8 +86,7 @@ pub(crate) async fn run_folder_sync_once(
     };
 
     if total_actions == 0 {
-        update_folder_sync_rule_result(&rule.id, Some("success"), None)?;
-        return Ok(());
+        return record_folder_sync_pass(app, &rule.id, &[], 0, held_back_note.as_deref());
     }
 
     let bytes_total: i64 = diff
@@ -367,22 +364,77 @@ pub(crate) async fn run_folder_sync_once(
         }
     }
 
-    if errors.is_empty() {
-        update_folder_sync_rule_result(&rule.id, Some("success"), None)?;
-    } else {
-        let sync_status = if errors.len() < total_actions {
-            "partial"
-        } else {
-            "error"
-        };
-        update_folder_sync_rule_result(
-            &rule.id,
-            Some(sync_status),
-            errors.first().map(String::as_str),
-        )?;
-        emit_folder_sync_error_event(app, &rule.id, &errors.join("; "));
-    }
+    record_folder_sync_pass(
+        app,
+        &rule.id,
+        &errors,
+        total_actions,
+        held_back_note.as_deref(),
+    )
+}
 
+/// How a finished pass is recorded on its rule and shown on its error line.
+pub(crate) struct FolderSyncPassResult {
+    pub(crate) status: &'static str,
+    pub(crate) persisted_error: Option<String>,
+    pub(crate) event: Option<String>,
+}
+
+/// A pass with failures is "partial" or "error" as before. A pass that held
+/// back remote deletes is "partial" too, so the note survives a reload
+/// instead of being cleared by "success".
+pub(crate) fn folder_sync_pass_result(
+    errors: &[String],
+    total_actions: usize,
+    held_back_note: Option<&str>,
+) -> FolderSyncPassResult {
+    if errors.is_empty() {
+        return match held_back_note {
+            None => FolderSyncPassResult {
+                status: "success",
+                persisted_error: None,
+                event: None,
+            },
+            Some(note) => FolderSyncPassResult {
+                status: "partial",
+                persisted_error: Some(note.to_string()),
+                event: Some(note.to_string()),
+            },
+        };
+    }
+    let status = if errors.len() < total_actions {
+        "partial"
+    } else {
+        "error"
+    };
+    let mut event = errors.join("; ");
+    if let Some(note) = held_back_note {
+        event.push_str("; ");
+        event.push_str(note);
+    }
+    FolderSyncPassResult {
+        status,
+        persisted_error: errors.first().cloned(),
+        event: Some(event),
+    }
+}
+
+fn record_folder_sync_pass(
+    app: &AppHandle,
+    rule_id: &str,
+    errors: &[String],
+    total_actions: usize,
+    held_back_note: Option<&str>,
+) -> Result<(), String> {
+    let result = folder_sync_pass_result(errors, total_actions, held_back_note);
+    update_folder_sync_rule_result(
+        rule_id,
+        Some(result.status),
+        result.persisted_error.as_deref(),
+    )?;
+    if let Some(event) = result.event {
+        emit_folder_sync_error_event(app, rule_id, &event);
+    }
     Ok(())
 }
 
@@ -1590,5 +1642,42 @@ mod tests {
             held_back_message(&["a.txt".into()], &[String::new()]).as_deref(),
             Some("Kept 1 file in the bucket because the local folder couldn't be read.")
         );
+    }
+
+    #[test]
+    fn a_clean_pass_is_a_success() {
+        let result = folder_sync_pass_result(&[], 3, None);
+        assert_eq!(result.status, "success");
+        assert_eq!(result.persisted_error, None);
+        assert_eq!(result.event, None);
+    }
+
+    #[test]
+    fn held_back_deletes_are_kept_as_a_partial_result() {
+        let note = "Kept 1 file in the bucket because the local folder couldn't be read.";
+        for total_actions in [0, 3] {
+            let result = folder_sync_pass_result(&[], total_actions, Some(note));
+            assert_eq!(result.status, "partial");
+            assert_eq!(result.persisted_error.as_deref(), Some(note));
+            assert_eq!(result.event.as_deref(), Some(note));
+        }
+    }
+
+    #[test]
+    fn failures_keep_their_status_and_carry_the_note() {
+        let errors = vec!["Upload a.txt: boom".to_string()];
+        let note = "Kept 1 file in the bucket because the local folder couldn't be read.";
+
+        let partial = folder_sync_pass_result(&errors, 2, Some(note));
+        assert_eq!(partial.status, "partial");
+        assert_eq!(partial.persisted_error.as_deref(), Some("Upload a.txt: boom"));
+        assert_eq!(
+            partial.event.as_deref(),
+            Some(format!("Upload a.txt: boom; {note}").as_str())
+        );
+
+        let failed = folder_sync_pass_result(&errors, 1, None);
+        assert_eq!(failed.status, "error");
+        assert_eq!(failed.event.as_deref(), Some("Upload a.txt: boom"));
     }
 }
