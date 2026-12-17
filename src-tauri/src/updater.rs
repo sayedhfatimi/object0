@@ -179,6 +179,39 @@ fn updater_override(key: &str, allowed: bool) -> Option<String> {
     env_var_non_empty(key)
 }
 
+const UPDATER_OVERRIDE_VARS: [&str; 2] = ["OBJECT0_UPDATER_PUBKEY", "OBJECT0_UPDATER_ENDPOINTS"];
+
+/// The one startup warning for override variables a release build ignores.
+/// Names each variable that is set and never includes its value.
+pub(crate) fn ignored_updater_overrides_warning(
+    allowed: bool,
+    lookup: impl Fn(&str) -> Option<String>,
+) -> Option<String> {
+    if allowed {
+        return None;
+    }
+    let ignored: Vec<&str> = UPDATER_OVERRIDE_VARS
+        .into_iter()
+        .filter(|key| lookup(key).is_some_and(|value| !value.trim().is_empty()))
+        .collect();
+    if ignored.is_empty() {
+        return None;
+    }
+    Some(format!(
+        "Ignoring {}: release builds always use object0's own update signing key and feed.",
+        ignored.join(" and ")
+    ))
+}
+
+/// Logs [`ignored_updater_overrides_warning`] for the running build, once.
+pub(crate) fn warn_about_ignored_updater_overrides() {
+    if let Some(warning) =
+        ignored_updater_overrides_warning(UPDATER_OVERRIDES_ALLOWED, |key| std::env::var(key).ok())
+    {
+        eprintln!("{warning}");
+    }
+}
+
 pub(crate) fn updater_pubkey_override(allowed: bool) -> Option<String> {
     updater_override("OBJECT0_UPDATER_PUBKEY", allowed)
 }
@@ -906,6 +939,68 @@ mod tests {
         assert_eq!(
             endpoint_as_built == DEFAULT_UPDATER_ENDPOINT,
             !cfg!(debug_assertions)
+        );
+    }
+
+    fn lookup<'a>(vars: &'a [(&'a str, &'a str)]) -> impl Fn(&str) -> Option<String> + 'a {
+        move |key| {
+            vars.iter()
+                .find(|(name, _)| *name == key)
+                .map(|(_, value)| value.to_string())
+        }
+    }
+
+    #[test]
+    fn a_release_build_warns_once_naming_each_ignored_override() {
+        let vars = [
+            ("OBJECT0_UPDATER_PUBKEY", "secret-pubkey-value"),
+            (
+                "OBJECT0_UPDATER_ENDPOINTS",
+                "https://evil.example.test/feed.json",
+            ),
+        ];
+        let warning = ignored_updater_overrides_warning(false, lookup(&vars)).unwrap();
+        assert_eq!(
+            warning,
+            "Ignoring OBJECT0_UPDATER_PUBKEY and OBJECT0_UPDATER_ENDPOINTS: release builds always use object0's own update signing key and feed."
+        );
+        assert!(!warning.contains("secret-pubkey-value"));
+        assert!(!warning.contains("evil.example.test"));
+    }
+
+    #[test]
+    fn the_warning_names_only_the_variables_that_are_set() {
+        assert_eq!(
+            ignored_updater_overrides_warning(
+                false,
+                lookup(&[("OBJECT0_UPDATER_ENDPOINTS", "https://x.test/a.json")])
+            )
+            .as_deref(),
+            Some("Ignoring OBJECT0_UPDATER_ENDPOINTS: release builds always use object0's own update signing key and feed.")
+        );
+        assert_eq!(
+            ignored_updater_overrides_warning(
+                false,
+                lookup(&[("OBJECT0_UPDATER_PUBKEY", "k")])
+            )
+            .as_deref(),
+            Some("Ignoring OBJECT0_UPDATER_PUBKEY: release builds always use object0's own update signing key and feed.")
+        );
+    }
+
+    #[test]
+    fn no_warning_when_nothing_is_ignored() {
+        let vars = [
+            ("OBJECT0_UPDATER_PUBKEY", "k"),
+            ("OBJECT0_UPDATER_ENDPOINTS", "https://x.test/a.json"),
+        ];
+        // Debug builds honour the overrides.
+        assert_eq!(ignored_updater_overrides_warning(true, lookup(&vars)), None);
+        // Nothing set (blank counts as unset, as when honouring them).
+        assert_eq!(ignored_updater_overrides_warning(false, lookup(&[])), None);
+        assert_eq!(
+            ignored_updater_overrides_warning(false, lookup(&[("OBJECT0_UPDATER_PUBKEY", "  ")])),
+            None
         );
     }
 }
