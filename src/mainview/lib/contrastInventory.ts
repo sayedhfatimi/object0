@@ -666,6 +666,30 @@ export const TEXT_PAIRS: readonly TextPair[] = [
     text: "--foreground",
     on: { token: "--card", alpha: 0.7, over: SIDEBAR },
   },
+  // object0's sidebar lists (opaque bg-sidebar). A selected profile,
+  // bucket or favourite row uses the selected-item fill, and everything on
+  // it (name, provider badge and icon, pin star) uses its foreground.
+  {
+    id: "o0-list-row",
+    where: "object0: profile and bucket rows (ProfileList.tsx, BucketList.tsx)",
+    text: "--sidebar-foreground",
+    on: { token: "--sidebar" },
+  },
+  {
+    id: "o0-provider-badge",
+    where:
+      "object0: provider badge on a profile row, outlined, no fill (ProfileList.tsx)",
+    text: "--sidebar-foreground",
+    textAlpha: 0.85,
+    on: { token: "--sidebar" },
+  },
+  {
+    id: "o0-selected-list-row",
+    where:
+      "object0: selected profile, bucket or favourite row, with its outlined provider badge, icons and star (ProfileList.tsx, BucketList.tsx, SidebarFavorites.tsx)",
+    text: "--sidebar-accent-foreground",
+    on: FILL,
+  },
   // Not listed: toast descriptions. Sonner draws them in its own fixed
   // colours, not theme tokens; the lowest is 8.23:1.
 ];

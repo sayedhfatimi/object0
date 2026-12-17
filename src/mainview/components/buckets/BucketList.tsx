@@ -56,12 +56,12 @@ export function BucketList({
   const renderBucket = (b: BucketInfo, showStar: boolean) => (
     <li key={b.name}>
       <div
-        className={`group/bucket flex w-full items-center gap-1 rounded-none text-sm ${b.name === selectedBucket ? "bg-accent text-accent-foreground" : ""}`}
+        className={`group/bucket flex w-full items-center gap-1 rounded-none text-sm ${b.name === selectedBucket ? "bg-sidebar-accent text-sidebar-accent-foreground" : ""}`}
       >
         <button
           type="button"
           title={b.name}
-          className="flex flex-1 items-center gap-2 overflow-hidden rounded-none px-3 py-1.5 transition-colors hover:bg-accent hover:text-accent-foreground group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-2"
+          className="flex flex-1 items-center gap-2 overflow-hidden rounded-none px-3 py-1.5 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-2"
           onClick={() => onSelect(b.name)}
         >
           <IconBucket className="size-3.5 shrink-0" />
@@ -75,9 +75,11 @@ export function BucketList({
             variant="ghost"
             size="icon"
             className={`size-6 shrink-0 group-data-[collapsible=icon]:hidden ${
-              showStar
-                ? "text-warning"
-                : "opacity-0 group-hover/bucket:opacity-100 text-muted-foreground"
+              b.name === selectedBucket
+                ? `text-sidebar-accent-foreground ${showStar ? "" : "opacity-0 group-hover/bucket:opacity-100"}`
+                : showStar
+                  ? "text-warning"
+                  : "opacity-0 group-hover/bucket:opacity-100 text-muted-foreground"
             }`}
             onClick={(e) => {
               e.stopPropagation();
