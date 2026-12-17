@@ -1003,4 +1003,26 @@ mod tests {
             None
         );
     }
+
+    #[test]
+    fn the_webview_cannot_reach_the_updater_plugin_directly() {
+        // The plugin's own commands (check, download, install,
+        // download_and_install) build their own updater and would skip
+        // `ensure_self_update`. object0 updates only through its RPC, which
+        // calls `app.updater_builder()` from Rust and needs no capability.
+        let capability: Value =
+            serde_json::from_str(include_str!("../capabilities/default.json")).unwrap();
+        let permissions = capability["permissions"].as_array().unwrap();
+        assert!(!permissions.is_empty());
+        for permission in permissions {
+            let name = permission
+                .as_str()
+                .or_else(|| permission["identifier"].as_str())
+                .unwrap_or_default();
+            assert!(
+                !name.starts_with("updater:"),
+                "capabilities/default.json grants {name}"
+            );
+        }
+    }
 }
