@@ -64,4 +64,54 @@ describe("useThemeStore", () => {
     const reloaded = await loadStore(saved);
     expect(reloaded.getState().theme).toBe("light");
   });
+
+  it("defaults to the Valeon colour theme, also for a saved v1 choice", async () => {
+    const fresh = await loadStore();
+    expect(fresh.getState().colorTheme).toBe("valeon");
+
+    const v1 = await loadStore({ state: { theme: "light" }, version: 1 });
+    expect(v1.getState().colorTheme).toBe("valeon");
+    expect(v1.getState().theme).toBe("light");
+  });
+
+  it("keeps a chosen colour theme across a reload, with the light/dark choice", async () => {
+    const store = await loadStore();
+    store.getState().setTheme("light");
+    store.getState().setColorTheme("github");
+
+    const saved = JSON.parse(localStorage.getItem(KEY) ?? "null");
+    const reloaded = await loadStore(saved);
+    expect(reloaded.getState().colorTheme).toBe("github");
+    expect(reloaded.getState().theme).toBe("light");
+  });
+
+  it("falls back to Valeon for an unknown saved colour theme", async () => {
+    const store = await loadStore({
+      state: { theme: "light", colorTheme: "monokai" },
+      version: 2,
+    });
+    expect(store.getState().colorTheme).toBe("valeon");
+    expect(store.getState().theme).toBe("light");
+  });
+
+  it("toggle leaves the colour theme alone", async () => {
+    const store = await loadStore();
+    store.getState().setColorTheme("catppuccin");
+    store.getState().toggle();
+    expect(store.getState().colorTheme).toBe("catppuccin");
+  });
+
+  it("resolves the variant on screen from both choices", async () => {
+    const { resolvedVariantOf } = await import("./useThemeStore");
+    expect(resolvedVariantOf({ theme: "light", colorTheme: "valeon" })).toBe(
+      "light",
+    );
+    expect(resolvedVariantOf({ theme: "dark", colorTheme: "github" })).toBe(
+      "dark",
+    );
+    // Nord ships only a dark variant: it shows dark whatever the choice.
+    expect(resolvedVariantOf({ theme: "light", colorTheme: "nord" })).toBe(
+      "dark",
+    );
+  });
 });
