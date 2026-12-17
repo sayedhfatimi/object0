@@ -4,12 +4,49 @@
 use super::*;
 
 pub(crate) fn expand_user_path(path: &str) -> PathBuf {
+    expand_user_path_with(path, crate::updater::process_env)
+}
+
+/// Expands a leading `~/` to the user's home folder ([`home_dir_with`]). With no
+/// usable home the path is returned as given.
+pub(crate) fn expand_user_path_with(
+    path: &str,
+    lookup: impl Fn(&str) -> Option<String>,
+) -> PathBuf {
     if let Some(stripped) = path.strip_prefix("~/") {
-        if let Ok(home) = std::env::var("HOME") {
-            return PathBuf::from(home).join(stripped);
+        if let Some(home) = home_dir_with(lookup) {
+            return home.join(stripped);
         }
     }
     PathBuf::from(path)
+}
+
+/// The user's home folder: `HOME`, else `USERPROFILE` (Windows rarely sets
+/// `HOME`). A blank or relative value is skipped, so nothing is ever resolved
+/// against the working directory.
+pub(crate) fn home_dir_with(lookup: impl Fn(&str) -> Option<String>) -> Option<PathBuf> {
+    ["HOME", "USERPROFILE"].into_iter().find_map(|key| {
+        let value = lookup(key)?;
+        let path = PathBuf::from(value.trim());
+        path.is_absolute().then_some(path)
+    })
+}
+
+/// The folder single-file downloads are saved to: `Downloads` in the user's
+/// home folder.
+pub(crate) fn downloads_dir() -> Result<PathBuf, String> {
+    downloads_dir_with(crate::updater::process_env)
+}
+
+pub(crate) fn downloads_dir_with(
+    lookup: impl Fn(&str) -> Option<String>,
+) -> Result<PathBuf, String> {
+    home_dir_with(lookup)
+        .map(|home| home.join("Downloads"))
+        .ok_or_else(|| {
+            "Couldn't find your Downloads folder: neither HOME nor USERPROFILE is set to a full path"
+                .to_string()
+        })
 }
 
 pub(crate) fn sanitize_relative_path(relative_path: &str) -> Option<PathBuf> {
@@ -123,6 +160,47 @@ pub(crate) fn download_destination(downloads_dir: &Path, key: &str) -> PathBuf {
 
 pub(crate) fn download_destination_for(downloads_dir: &Path, key: &str, windows: bool) -> PathBuf {
     downloads_dir.join(safe_download_file_name_for(key, windows))
+}
+
+/// The path a file inside a folder download is written under, relative to the
+/// download's folder. The relative path must pass [`sanitize_relative_path`]
+/// (no `..`, no root, no `\\`), or the file is skipped (`None`); then every
+/// segment goes through [`safe_download_file_name_for`].
+pub(crate) fn safe_download_relative_path_for(relative: &str, windows: bool) -> Option<PathBuf> {
+    let checked = sanitize_relative_path(relative)?;
+    let mut safe = PathBuf::new();
+    for component in checked.components() {
+        safe.push(safe_download_file_name_for(
+            &component.as_os_str().to_string_lossy(),
+            windows,
+        ));
+    }
+    (!safe.as_os_str().is_empty()).then_some(safe)
+}
+
+/// Where a file inside a folder download is written:
+/// `<destination>/<folder name>/<safe relative path>`, or `None` when the
+/// relative path would leave the folder (the file is skipped).
+pub(crate) fn folder_download_destination(
+    destination: &Path,
+    prefix: &str,
+    relative: &str,
+) -> Option<PathBuf> {
+    folder_download_destination_for(destination, prefix, relative, cfg!(windows))
+}
+
+pub(crate) fn folder_download_destination_for(
+    destination: &Path,
+    prefix: &str,
+    relative: &str,
+    windows: bool,
+) -> Option<PathBuf> {
+    let safe_relative = safe_download_relative_path_for(relative, windows)?;
+    Some(
+        destination
+            .join(safe_download_file_name_for(prefix, windows))
+            .join(safe_relative),
+    )
 }
 
 pub(crate) fn normalize_slashes(path: &Path) -> String {
@@ -607,5 +685,245 @@ mod download_name_tests {
                 "prefix {prefix:?}"
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod downloads_dir_tests {
+    use super::*;
+
+    /// A stand-in for the process environment holding only `vars`.
+    fn env(vars: &[(&str, &str)]) -> impl Fn(&str) -> Option<String> {
+        let vars: Vec<(String, String)> = vars
+            .iter()
+            .map(|(name, value)| (name.to_string(), value.to_string()))
+            .collect();
+        move |key| {
+            vars.iter()
+                .find(|(name, _)| name == key)
+                .map(|(_, value)| value.clone())
+        }
+    }
+
+    fn abs(name: &str) -> String {
+        // An absolute path on whichever OS runs the test.
+        std::env::temp_dir()
+            .join(name)
+            .to_string_lossy()
+            .to_string()
+    }
+
+    #[test]
+    fn home_is_used_when_set() {
+        let home = abs("home-me");
+        let profile = abs("profile-me");
+        let lookup = env(&[("HOME", home.as_str()), ("USERPROFILE", profile.as_str())]);
+        assert_eq!(
+            downloads_dir_with(&lookup),
+            Ok(PathBuf::from(&home).join("Downloads"))
+        );
+        assert_eq!(
+            expand_user_path_with("~/Downloads/a.txt", &lookup),
+            PathBuf::from(&home).join("Downloads/a.txt")
+        );
+    }
+
+    #[test]
+    fn userprofile_is_used_when_home_is_unset() {
+        let profile = abs("profile-me");
+        let lookup = env(&[("USERPROFILE", profile.as_str())]);
+        assert_eq!(
+            downloads_dir_with(&lookup),
+            Ok(PathBuf::from(&profile).join("Downloads"))
+        );
+        assert_eq!(home_dir_with(&lookup), Some(PathBuf::from(&profile)));
+        assert_eq!(
+            expand_user_path_with("~/x.txt", &lookup),
+            PathBuf::from(&profile).join("x.txt")
+        );
+    }
+
+    #[test]
+    fn blank_or_relative_home_falls_through_to_userprofile() {
+        let profile = abs("profile-me");
+        for home in ["", "   ", "relative/home", "~"] {
+            let lookup = env(&[("HOME", home), ("USERPROFILE", profile.as_str())]);
+            assert_eq!(
+                downloads_dir_with(&lookup),
+                Ok(PathBuf::from(&profile).join("Downloads")),
+                "HOME={home:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn no_usable_home_fails_clearly() {
+        let unset: [(&str, &str); 0] = [];
+        let blank = [("HOME", ""), ("USERPROFILE", "")];
+        let relative = [("HOME", "relative"), ("USERPROFILE", "also/relative")];
+        for vars in [&unset[..], &blank[..], &relative[..]] {
+            let result = downloads_dir_with(env(vars));
+            let message = result.expect_err(&format!("{vars:?} must not resolve"));
+            assert!(message.contains("Downloads"), "{message}");
+            assert!(
+                message.contains("HOME") && message.contains("USERPROFILE"),
+                "{message}"
+            );
+        }
+        assert_eq!(home_dir_with(env(&[])), None);
+    }
+}
+
+#[cfg(test)]
+mod folder_download_tests {
+    use super::*;
+
+    const UNIX: bool = false;
+    const WINDOWS: bool = true;
+
+    fn rel(relative: &str, windows: bool) -> Option<String> {
+        safe_download_relative_path_for(relative, windows).map(|path| normalize_slashes(&path))
+    }
+
+    #[test]
+    fn normal_paths_are_unchanged_on_every_os() {
+        for relative in [
+            "a.txt",
+            "photos/2024/IMG_0001.jpg",
+            "deep/er/.hidden",
+            "x y/z.tar.gz",
+        ] {
+            assert_eq!(rel(relative, UNIX).as_deref(), Some(relative));
+            assert_eq!(rel(relative, WINDOWS).as_deref(), Some(relative));
+        }
+    }
+
+    #[test]
+    fn every_segment_follows_the_windows_rule() {
+        for (relative, expected) in [
+            ("photos/ab:evil", "photos/ab_evil"),
+            ("photos/NUL", "photos/_NUL"),
+            ("photos/COM1.txt", "photos/_COM1.txt"),
+            ("photos/x. ", "photos/x"),
+            ("CON/readme.txt", "_CON/readme.txt"),
+            ("a?b/c*d|e.txt", "a_b/c_d_e.txt"),
+            ("dir./file", "dir/file"),
+            ("photos/...", "photos/download"),
+            ("lpt1 .log/aux", "_lpt1 .log/_aux"),
+        ] {
+            assert_eq!(
+                rel(relative, WINDOWS).as_deref(),
+                Some(expected),
+                "{relative:?}"
+            );
+        }
+        // Off Windows those names are legal and stay as they are.
+        assert_eq!(
+            rel("photos/ab:evil", UNIX).as_deref(),
+            Some("photos/ab:evil")
+        );
+        assert_eq!(rel("photos/NUL", UNIX).as_deref(), Some("photos/NUL"));
+        assert_eq!(rel("photos/x. ", UNIX).as_deref(), Some("photos/x. "));
+    }
+
+    #[test]
+    fn control_characters_become_underscores_on_every_os() {
+        assert_eq!(rel("a\nb/c\u{0}d", UNIX).as_deref(), Some("a_b/c_d"));
+        assert_eq!(rel("a\nb/c\u{0}d", WINDOWS).as_deref(), Some("a_b/c_d"));
+    }
+
+    #[test]
+    fn paths_that_leave_the_folder_are_still_skipped() {
+        for relative in [
+            "../x",
+            "a/../../b",
+            "a\\b",
+            "..\\..\\x",
+            "/abs/path",
+            "./x",
+            "",
+            "C:\\x",
+        ] {
+            assert_eq!(rel(relative, UNIX), None, "{relative:?}");
+            assert_eq!(rel(relative, WINDOWS), None, "{relative:?}");
+        }
+    }
+
+    #[test]
+    fn folder_downloads_stay_inside_the_chosen_folder() {
+        let root = std::env::temp_dir().join(format!(
+            "object0-folder-download-test-{}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&root);
+        let chosen = root.join("chosen");
+        fs::create_dir_all(&chosen).unwrap();
+        let real_chosen = chosen.canonicalize().unwrap();
+
+        let prefixes = ["photos/", "../", "..\\..\\x/", "", "CON/", "a:b/"];
+        let relatives = [
+            "ab:evil",
+            "NUL",
+            "COM1.txt",
+            "x. ",
+            "sub/CON/y",
+            "a?b/c",
+            "ok.txt",
+            "...",
+            "../escape",
+            "a\\..\\..\\b",
+        ];
+        let modes: &[bool] = if cfg!(windows) {
+            &[WINDOWS]
+        } else {
+            &[UNIX, WINDOWS]
+        };
+        let mut failures = Vec::new();
+        for &windows in modes {
+            for prefix in prefixes {
+                for relative in relatives {
+                    let Some(path) =
+                        folder_download_destination_for(&chosen, prefix, relative, windows)
+                    else {
+                        continue;
+                    };
+                    let all_plain = path
+                        .strip_prefix(&chosen)
+                        .map(|rest| rest.components().all(|c| matches!(c, Component::Normal(_))))
+                        .unwrap_or(false);
+                    if !all_plain {
+                        failures.push(format!("{prefix:?} + {relative:?} -> {}", path.display()));
+                        continue;
+                    }
+                    fs::create_dir_all(path.parent().unwrap()).unwrap();
+                    if !path.is_dir() {
+                        fs::write(&path, b"x").unwrap();
+                    }
+                    let written = path.canonicalize().unwrap();
+                    if !written.starts_with(&real_chosen) {
+                        failures.push(format!(
+                            "{prefix:?} + {relative:?} wrote {}",
+                            written.display()
+                        ));
+                    }
+                }
+            }
+        }
+        let beside: Vec<String> = fs::read_dir(&root)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().to_string())
+            .collect();
+        fs::remove_dir_all(&root).unwrap();
+
+        assert!(failures.is_empty(), "escaped: {failures:#?}");
+        assert_eq!(beside, ["chosen"]);
+    }
+
+    #[test]
+    fn the_running_os_uses_its_own_rule() {
+        assert_eq!(
+            folder_download_destination(Path::new("dl"), "p/", "a/NUL"),
+            folder_download_destination_for(Path::new("dl"), "p/", "a/NUL", cfg!(windows))
+        );
     }
 }

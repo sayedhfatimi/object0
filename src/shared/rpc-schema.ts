@@ -165,7 +165,11 @@ export interface RPCSchema {
     req: { profileId: string; bucket: string; prefix: string };
     res: { jobIds: string[] };
   };
-  "transfer:download": { req: DownloadReq; res: { jobId: string } };
+  "transfer:download": {
+    req: DownloadReq;
+    // fileName: the name the backend saved the file under in ~/Downloads.
+    res: { jobId: string; fileName: string };
+  };
   "transfer:download-folder": {
     req: DownloadFolderReq;
     res: { jobIds: string[] };

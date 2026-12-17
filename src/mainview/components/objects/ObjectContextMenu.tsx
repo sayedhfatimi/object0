@@ -83,13 +83,13 @@ export function ObjectContextMenu({ menu, onRename }: ObjectContextMenuProps) {
           toast.info(`Downloading folder (${result.jobIds.length} files)`);
         }
       } else {
-        await rpcCall("transfer:download", {
+        const { fileName: savedAs } = await rpcCall("transfer:download", {
           profileId,
           bucket,
           key: objectKey,
         });
         useUIStore.getState().setJobPanelOpen(true);
-        toast.info(`Downloading ${fileName}`);
+        toast.info(`Downloading ${savedAs}`);
       }
     } catch (err: unknown) {
       if (

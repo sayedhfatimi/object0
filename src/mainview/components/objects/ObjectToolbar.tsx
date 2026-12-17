@@ -148,7 +148,7 @@ export function ObjectToolbar() {
             );
           }
         } else {
-          await rpcCall("transfer:download", {
+          const { fileName } = await rpcCall("transfer:download", {
             profileId,
             bucket,
             key,
@@ -157,7 +157,7 @@ export function ObjectToolbar() {
             useUIStore.getState().setJobPanelOpen(true);
             started = true;
           }
-          toast.info(`Downloading ${key.split("/").pop()}`);
+          toast.info(`Downloading ${fileName}`);
         }
       } catch (err: unknown) {
         if (
