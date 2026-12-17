@@ -333,8 +333,33 @@ pub(crate) fn updater_channel() -> String {
         .unwrap_or_else(|| DEFAULT_UPDATER_CHANNEL.to_string())
 }
 
-pub(crate) fn configured_updater(app: &AppHandle) -> Result<tauri_plugin_updater::Updater, String> {
+/// The feed key a copy reads instead of the plugin's default lookup, if any.
+///
+/// The plugin looks a copy up as `{os}-{arch}-{installer}`, then
+/// `{os}-{arch}`, and tauri-utils reports every macOS binary as an app, bare
+/// or bundled. So v1.5.0's bare macOS binaries, which install over the folder
+/// they sit in, would find `darwin-<arch>-app` or `darwin-<arch>`. The feed
+/// publishes macOS updates only as `darwin-<arch>-bundle`, which no default
+/// lookup reaches, and 2.0's macOS copies read that key: an app bundle updates
+/// from it, any other copy only reads its version. Linux and Windows keep the
+/// default lookup.
+pub(crate) fn updater_feed_target(mode: UpdateMode, os: &str, arch: &str) -> Option<String> {
+    match (mode, os) {
+        (UpdateMode::Unavailable, _) => None,
+        (_, "macos") => Some(format!("darwin-{arch}-bundle")),
+        _ => None,
+    }
+}
+
+pub(crate) fn configured_updater(
+    app: &AppHandle,
+    mode: UpdateMode,
+) -> Result<tauri_plugin_updater::Updater, String> {
     let mut builder = app.updater_builder();
+
+    if let Some(target) = updater_feed_target(mode, std::env::consts::OS, std::env::consts::ARCH) {
+        builder = builder.target(target);
+    }
 
     if let Some(pubkey) = updater_pubkey_override(UPDATER_OVERRIDES_ALLOWED, process_env) {
         builder = builder.pubkey(pubkey);
@@ -404,7 +429,7 @@ pub(crate) async fn download_update_if_available(app: &AppHandle) -> Result<bool
     let mode = current_update_mode();
     ensure_self_update(mode)?;
 
-    let updater = configured_updater(app)?;
+    let updater = configured_updater(app, mode)?;
     let maybe_update = updater
         .check()
         .await
@@ -443,7 +468,7 @@ pub(crate) async fn announce_update_if_available(
     app: &AppHandle,
     mode: UpdateMode,
 ) -> Result<bool, String> {
-    let updater = configured_updater(app)?;
+    let updater = configured_updater(app, mode)?;
     let maybe_update = updater
         .check()
         .await
@@ -470,9 +495,10 @@ pub(crate) async fn run_background_update_check(app: &AppHandle) -> Result<(), S
 }
 
 pub(crate) async fn apply_downloaded_update(app: &AppHandle) -> Result<(), String> {
-    ensure_self_update(current_update_mode())?;
+    let mode = current_update_mode();
+    ensure_self_update(mode)?;
 
-    let updater = configured_updater(app)?;
+    let updater = configured_updater(app, mode)?;
     let update = updater
         .check()
         .await
@@ -1189,5 +1215,49 @@ mod tests {
         assert!(!can(
             "/Users/me/Projects/object0/src-tauri/target/debug/object0"
         ));
+    }
+
+    #[test]
+    fn macos_copies_read_only_the_bundle_key() {
+        for arch in ["aarch64", "x86_64"] {
+            for mode in [UpdateMode::SelfUpdate, UpdateMode::Manual] {
+                assert_eq!(
+                    updater_feed_target(mode, "macos", arch).as_deref(),
+                    Some(format!("darwin-{arch}-bundle").as_str())
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn the_bundle_key_is_outside_the_plugins_default_lookup() {
+        // tauri-utils reports every macOS binary as an app, so v1.5.0's bare
+        // binaries look up `darwin-<arch>-app`, then `darwin-<arch>`.
+        for arch in ["aarch64", "x86_64"] {
+            let key = updater_feed_target(UpdateMode::SelfUpdate, "macos", arch).unwrap();
+            assert_ne!(key, format!("darwin-{arch}"));
+            for installer in ["app", "appimage", "deb", "rpm", "msi", "nsis"] {
+                assert_ne!(key, format!("darwin-{arch}-{installer}"));
+            }
+        }
+    }
+
+    #[test]
+    fn other_copies_keep_the_plugins_default_lookup() {
+        for mode in [
+            UpdateMode::SelfUpdate,
+            UpdateMode::PackageManager,
+            UpdateMode::Manual,
+            UpdateMode::Unavailable,
+        ] {
+            for os in ["linux", "windows"] {
+                assert_eq!(updater_feed_target(mode, os, "x86_64"), None);
+            }
+        }
+        // A copy with no updates never asks the feed anything.
+        assert_eq!(
+            updater_feed_target(UpdateMode::Unavailable, "macos", "aarch64"),
+            None
+        );
     }
 }
