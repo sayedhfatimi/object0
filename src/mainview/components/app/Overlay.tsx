@@ -1,10 +1,10 @@
 import { HelpCircle, XClose } from "@untitledui/icons";
-import { type ReactNode, useId } from "react";
-import { FocusScope } from "react-aria";
+import { type ReactNode, useId, useRef } from "react";
 import { Dialog, Heading, Modal, ModalOverlay } from "react-aria-components";
 import { Tooltip, TooltipTrigger } from "@/components/base/tooltip/tooltip";
 import { cn } from "@/lib/utils";
 import { Button } from "./Button";
+import { useInitialFocus } from "./useInitialFocus";
 
 /*
  * Relicensed MIT from FleetDeck by its author. FleetDeck's SlideOver and
@@ -84,8 +84,8 @@ function OverlayHeader({
 
 /**
  * The dialog's inside. The close button comes last in the DOM (drawn in the
- * top-right corner) and FocusScope autoFocus focuses the first tabbable
- * element on open, so focus lands on the first field as it did with Base UI
+ * top-right corner) and useInitialFocus focuses the first tabbable element
+ * on open, so focus lands on the first field as it did with Base UI
  * (react-aria alone focuses the dialog element); an `autoFocus` child wins.
  */
 function OverlayBody({
@@ -102,8 +102,10 @@ function OverlayBody({
   "title" | "description" | "onClose" | "bodyClassName" | "children" | "footer"
 > & { showCloseButton: boolean; hideHeader: boolean }) {
   const descriptionId = useId();
+  const rootRef = useRef<HTMLDivElement>(null);
+  useInitialFocus(rootRef);
   return (
-    <FocusScope autoFocus>
+    <div ref={rootRef} className="contents">
       <OverlayHeader
         title={title}
         description={description}
@@ -136,7 +138,7 @@ function OverlayBody({
         </Button>
       )}
       <DescribedBy id={description ? descriptionId : undefined} />
-    </FocusScope>
+    </div>
   );
 }
 
