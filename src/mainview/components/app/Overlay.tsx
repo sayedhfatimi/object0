@@ -18,7 +18,7 @@ interface OverlayProps {
   onClose: () => void;
   title: ReactNode;
   description?: ReactNode;
-  children: ReactNode;
+  children?: ReactNode;
   footer?: ReactNode;
   widthClass?: string;
   /** Draws the header's close (×) button. Default true. */
@@ -97,11 +97,15 @@ function OverlayBody({
   bodyClassName,
   children,
   footer,
+  descriptionId,
 }: Pick<
   OverlayProps,
   "title" | "description" | "onClose" | "bodyClassName" | "children" | "footer"
-> & { showCloseButton: boolean; hideHeader: boolean }) {
-  const descriptionId = useId();
+> & {
+  showCloseButton: boolean;
+  hideHeader: boolean;
+  descriptionId: string;
+}) {
   const rootRef = useRef<HTMLDivElement>(null);
   useInitialFocus(rootRef);
   return (
@@ -113,14 +117,16 @@ function OverlayBody({
         hidden={hideHeader}
         padForClose={showCloseButton}
       />
-      <div
-        className={cn(
-          "min-h-0 flex-1 overflow-y-auto px-6 py-5",
-          bodyClassName,
-        )}
-      >
-        {children}
-      </div>
+      {children != null && (
+        <div
+          className={cn(
+            "min-h-0 flex-1 overflow-y-auto px-6 py-5",
+            bodyClassName,
+          )}
+        >
+          {children}
+        </div>
+      )}
       {footer && (
         <div className="flex items-center justify-end gap-2 border-t border-border bg-sidebar/80 px-6 py-4">
           {footer}
@@ -137,24 +143,8 @@ function OverlayBody({
           <XClose className="size-4" />
         </Button>
       )}
-      <DescribedBy id={description ? descriptionId : undefined} />
     </div>
   );
-}
-
-/** Points the enclosing dialog's aria-describedby at its description. */
-function DescribedBy({ id }: { id?: string }) {
-  return id ? (
-    <span
-      hidden
-      ref={(el) => {
-        el?.closest("[role=dialog],[role=alertdialog]")?.setAttribute(
-          "aria-describedby",
-          id,
-        );
-      }}
-    />
-  ) : null;
 }
 
 /**
@@ -176,6 +166,7 @@ export function SlideOver({
   bodyClassName,
   hideHeader = false,
 }: OverlayProps) {
+  const descriptionId = useId();
   return (
     <ModalOverlay
       isOpen={open}
@@ -205,6 +196,7 @@ export function SlideOver({
       >
         <Dialog
           role={role}
+          aria-describedby={description ? descriptionId : undefined}
           className="relative flex h-full flex-col outline-none"
         >
           <OverlayBody
@@ -215,6 +207,7 @@ export function SlideOver({
             hideHeader={hideHeader}
             bodyClassName={bodyClassName}
             footer={footer}
+            descriptionId={descriptionId}
           >
             {children}
           </OverlayBody>
@@ -242,6 +235,7 @@ export function ModalDialog({
   bodyClassName,
   hideHeader = false,
 }: OverlayProps) {
+  const descriptionId = useId();
   return (
     <ModalOverlay
       isOpen={open}
@@ -271,6 +265,7 @@ export function ModalDialog({
       >
         <Dialog
           role={role}
+          aria-describedby={description ? descriptionId : undefined}
           className="relative flex min-h-0 flex-col outline-none"
         >
           <OverlayBody
@@ -281,6 +276,7 @@ export function ModalDialog({
             hideHeader={hideHeader}
             bodyClassName={bodyClassName}
             footer={footer}
+            descriptionId={descriptionId}
           >
             {children}
           </OverlayBody>

@@ -29,6 +29,7 @@ export function ConfirmDialog({
       open={open}
       onClose={onClose}
       title={title}
+      description={message}
       role="alertdialog"
       isDismissable={false}
       showCloseButton={false}
@@ -49,8 +50,6 @@ export function ConfirmDialog({
           </Button>
         </>
       }
-    >
-      <p className="text-sm text-tertiary">{message}</p>
-    </ModalDialog>
+    ></ModalDialog>
   );
 }
