@@ -34,7 +34,7 @@
   },
   "overrides": [
     {
-      "includes": ["src/mainview/components/ui/**", "public/**"],
+      "includes": ["src/mainview/components/ui/progress.tsx", "public/**"],
       "linter": {
         "enabled": false
       }

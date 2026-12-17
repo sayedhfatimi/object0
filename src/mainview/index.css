@@ -1,7 +1,4 @@
 @import "tailwindcss";
-@import "tw-animate-css";
-/* Transitional: the shadcn components/ui files still use its custom variants. Removed with them. */
-@import "shadcn/tailwind.css";
 @import "@fontsource-variable/geist";
 @import "./styles/uui-theme.css";
 
