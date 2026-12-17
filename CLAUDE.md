@@ -34,17 +34,22 @@ Biome: 2-space indent.
 
 ## Commit Convention
 
-**Conventional Commits are required** — the release changelog is generated from
-them by `scripts/release/generate-conventional-notes.mjs`. Prefixes:
-`feat` (minor), `fix` (patch), `chore`, `refactor`, `docs`, `test`, `perf`,
-`ci`, `style`. Breaking changes → major.
+**Conventional Commits are required.** Prefixes: `feat` (minor), `fix` (patch),
+`chore`, `refactor`, `docs`, `test`, `perf`, `ci`, `style`. Breaking changes →
+major. Release notes come from `CHANGELOG.md`, not from the commits.
 
 ### Implementation vs. Bump Commits
 
 Never mix implementation changes with version bumps.
 
 1. Implementation lands as `feat`/`fix`/`refactor`/… commits.
-2. A **separate** bump commit touches only the version files:
+2. Add the release's section to `CHANGELOG.md` first: `## X.Y.Z — YYYY-MM-DD`,
+   newest first, with `### Added` / `### Changed` / `### Fixed` / `### Removed`
+   in plain user-facing prose. The release job publishes that section as the
+   GitHub release notes (`scripts/release/changelog-section.mjs`) and fails
+   before publishing anything if the tag has none. A pre-release tag
+   (`vX.Y.Z-rc.N`) needs its own `## X.Y.Z-rc.N — …` section.
+3. A **separate** bump commit touches only the version files:
    `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`
    (+ `bun.lock`). Sync them from the target tag:
 
@@ -54,7 +59,7 @@ Never mix implementation changes with version bumps.
    git commit -m "chore: bump to X.Y.Z"
    ```
 
-3. Tag the bump commit and push:
+4. Tag the bump commit and push:
 
    ```fish
    git tag vX.Y.Z
@@ -70,7 +75,8 @@ version.
 Pushing a `v*` tag (`vX.Y.Z` or `vX.Y.Z-rc.N`) triggers
 `.github/workflows/release.yml`:
 
-1. Generates release notes from Conventional Commits, creates/updates the GitHub Release.
+1. Takes the release notes from the tag's `CHANGELOG.md` section (the run fails if
+   there is none) and creates or updates the GitHub Release.
 2. Matrix-builds Tauri bundles: macOS dmg (arm64 + x64), Linux deb/rpm/appimage,
    Windows nsis/msi — plus standalone `--no-bundle` binaries and signed updater JSON.
 3. Publishes `object0-bin` to the AUR for non-prerelease tags (no `-` in the tag).
