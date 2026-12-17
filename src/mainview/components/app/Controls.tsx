@@ -21,7 +21,7 @@ import { cn } from "@/lib/utils";
 
 /*
  * Form controls. Select, Textarea and the labelled Toggle are relicensed MIT
- * from FleetDeck by its author (its components/ui/Controls.tsx); Input,
+ * from FleetDeck by its author (FleetDeck's Controls.tsx); Input,
  * Label, Switch and Checkbox are object0's, on the same tokens.
  */
 
