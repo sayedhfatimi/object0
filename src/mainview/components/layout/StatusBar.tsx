@@ -66,7 +66,13 @@ export function StatusBar() {
 
   // A package-manager install or a standalone binary only hears that a
   // version exists, so there is no apply action.
-  const notice = updateNotice(updateMode, updateAvailable, updateVersion);
+  const platform = useUIStore((s) => s.platform);
+  const notice = updateNotice(
+    updateMode,
+    updateAvailable,
+    updateVersion,
+    platform,
+  );
 
   const handleApplyUpdate = useCallback(async () => {
     setApplying(true);
