@@ -120,17 +120,26 @@ jobs:
           github-token: ${{ secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
           script: |
             const tag = process.env.RELEASE_TAG;
-            const { data } = await github.rest.repos.getReleaseByTag({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              tag,
-            });
+            let data;
+            try {
+              ({ data } = await github.rest.repos.getReleaseByTag({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                tag,
+              }));
+            } catch (error) {
+              if (error.status !== 404) throw error;
+              throw new Error(
+                `${tag} has no published release (a failed release run leaves a draft). ` +
+                  'Re-run the Release workflow for it instead.',
+              );
+            }
             core.setOutput('release_id', String(data.id));
 
       - name: Note that the macOS update archives are left as they are
         if: matrix.asset_os == 'macos'
         run: |
-          echo "macOS (${{ matrix.asset_arch }}): rebuilt the dmg only. The update archive (.app.tar.gz) and its darwin-<arch>-bundle feed entry are left as they were." >> "$GITHUB_STEP_SUMMARY"
+          echo "macOS (${{ matrix.asset_arch }}): a rebuild builds the dmg only. The update archive (.app.tar.gz) and its darwin-<arch>-bundle feed entry stay as they were." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Build and upload bundles
         uses: tauri-apps/tauri-action@v0.6.1
@@ -220,11 +229,20 @@ jobs:
           github-token: ${{ secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
           script: |
             const tag = process.env.RELEASE_TAG;
-            const { data } = await github.rest.repos.getReleaseByTag({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              tag,
-            });
+            let data;
+            try {
+              ({ data } = await github.rest.repos.getReleaseByTag({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                tag,
+              }));
+            } catch (error) {
+              if (error.status !== 404) throw error;
+              throw new Error(
+                `${tag} has no published release (a failed release run leaves a draft). ` +
+                  'Re-run the Release workflow for it instead.',
+              );
+            }
             core.setOutput('release_id', String(data.id));
 
       - name: Build and upload standalone binaries
