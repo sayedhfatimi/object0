@@ -11,9 +11,17 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useState,
 } from "react";
-import { Button as AriaButton } from "react-aria-components";
+import {
+  Button as AriaButton,
+  Dialog,
+  Heading,
+  Modal,
+  ModalOverlay,
+} from "react-aria-components";
 import { Tooltip } from "@/components/base/tooltip/tooltip";
+import { useIsMobile } from "@/hooks/useIsMobile";
 import { cn } from "@/lib/utils";
 import { Button } from "./Button";
 
@@ -21,7 +29,9 @@ import { Button } from "./Button";
  * Built for object0: free Untitled UI React has no app sidebar. A docked,
  * icon-collapsible sidebar on the bridge's sidebar tokens, with the parts
  * object0's layout uses. Collapse state stays in useUIStore (passed in as
- * `open`); Ctrl/Cmd+B toggles it, as the shadcn sidebar did.
+ * `open`); Ctrl/Cmd+B toggles it, as the shadcn sidebar did. Below 768px
+ * the sidebar leaves the layout and opens as an off-canvas panel from the
+ * left instead (Ctrl/Cmd+B toggles that panel), also as before.
  */
 
 const SIDEBAR_KEYBOARD_SHORTCUT = "b";
@@ -30,6 +40,9 @@ interface SidebarContextValue {
   open: boolean;
   state: "expanded" | "collapsed";
   toggleSidebar: () => void;
+  isMobile: boolean;
+  openMobile: boolean;
+  setOpenMobile: (open: boolean) => void;
 }
 
 const SidebarContext = createContext<SidebarContextValue | null>(null);
@@ -54,9 +67,11 @@ export function SidebarProvider({
   style?: CSSProperties;
   children: ReactNode;
 }) {
+  const isMobile = useIsMobile();
+  const [openMobile, setOpenMobile] = useState(false);
   const toggleSidebar = useCallback(
-    () => onOpenChange(!open),
-    [open, onOpenChange],
+    () => (isMobile ? setOpenMobile((o) => !o) : onOpenChange(!open)),
+    [isMobile, open, onOpenChange],
   );
 
   useEffect(() => {
@@ -78,8 +93,11 @@ export function SidebarProvider({
       open,
       state: open ? "expanded" : "collapsed",
       toggleSidebar,
+      isMobile,
+      openMobile,
+      setOpenMobile,
     }),
-    [open, toggleSidebar],
+    [open, toggleSidebar, isMobile, openMobile],
   );
 
   return (
@@ -111,7 +129,48 @@ export function Sidebar({
   className?: string;
   children: ReactNode;
 }) {
-  const { state } = useSidebar();
+  const { state, isMobile, openMobile, setOpenMobile } = useSidebar();
+  if (isMobile) {
+    // Off-canvas from the left, always expanded (no icon rail), dismissed
+    // by Escape or a click outside.
+    return (
+      <ModalOverlay
+        isOpen={openMobile}
+        onOpenChange={setOpenMobile}
+        isDismissable
+        className={({ isEntering, isExiting }) =>
+          cn(
+            "fixed inset-0 z-50 flex bg-black/45 backdrop-blur-[2px]",
+            isEntering &&
+              "animate-[fd-overlay-in_200ms_cubic-bezier(0.16,1,0.3,1)_both]",
+            isExiting && "animate-[fd-overlay-out_160ms_ease-in_both]",
+          )
+        }
+      >
+        <Modal
+          className={({ isEntering, isExiting }) =>
+            cn(
+              "h-full w-[18rem] border-r border-sidebar-border bg-sidebar text-sidebar-foreground shadow-2xl outline-none",
+              isEntering &&
+                "animate-[fd-drawer-left-in_240ms_cubic-bezier(0.16,1,0.3,1)_both]",
+              isExiting && "animate-[fd-drawer-left-out_180ms_ease-in_both]",
+            )
+          }
+        >
+          <Dialog
+            aria-describedby={undefined}
+            className="flex h-full w-full flex-col outline-none"
+            data-mobile="true"
+          >
+            <Heading slot="title" className="sr-only">
+              Sidebar
+            </Heading>
+            {children}
+          </Dialog>
+        </Modal>
+      </ModalOverlay>
+    );
+  }
   return (
     <div
       className="group peer relative shrink-0 text-sidebar-foreground"
