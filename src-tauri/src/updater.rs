@@ -1229,15 +1229,52 @@ mod tests {
         }
     }
 
+    /// The installer names tauri-plugin-updater 2.10.1 puts in a feed key
+    /// (its private `Installer::name`). Exhaustive, so a new installer in the
+    /// plugin stops this compiling until it is added here.
+    fn plugin_installer_name(installer: tauri_plugin_updater::Installer) -> &'static str {
+        use tauri_plugin_updater::Installer;
+        match installer {
+            Installer::AppImage => "appimage",
+            Installer::Deb => "deb",
+            Installer::Rpm => "rpm",
+            Installer::App => "app",
+            Installer::Msi => "msi",
+            Installer::Nsis => "nsis",
+        }
+    }
+
+    /// The keys the plugin's default lookup tries for a macOS copy with this
+    /// installer: `{os}-{arch}-{installer}`, then `{os}-{arch}`. tauri-utils
+    /// reports every macOS binary as `App`, bare or bundled, but every
+    /// installer is covered here.
+    fn plugin_default_lookup(arch: &str) -> Vec<String> {
+        use tauri_plugin_updater::Installer;
+        let mut keys: Vec<String> = [
+            Installer::AppImage,
+            Installer::Deb,
+            Installer::Rpm,
+            Installer::App,
+            Installer::Msi,
+            Installer::Nsis,
+        ]
+        .into_iter()
+        .map(|installer| format!("darwin-{arch}-{}", plugin_installer_name(installer)))
+        .collect();
+        keys.push(format!("darwin-{arch}"));
+        keys
+    }
+
     #[test]
     fn the_bundle_key_is_outside_the_plugins_default_lookup() {
-        // tauri-utils reports every macOS binary as an app, so v1.5.0's bare
-        // binaries look up `darwin-<arch>-app`, then `darwin-<arch>`.
         for arch in ["aarch64", "x86_64"] {
-            let key = updater_feed_target(UpdateMode::SelfUpdate, "macos", arch).unwrap();
-            assert_ne!(key, format!("darwin-{arch}"));
-            for installer in ["app", "appimage", "deb", "rpm", "msi", "nsis"] {
-                assert_ne!(key, format!("darwin-{arch}-{installer}"));
+            let reachable = plugin_default_lookup(arch);
+            for mode in [UpdateMode::SelfUpdate, UpdateMode::Manual] {
+                let key = updater_feed_target(mode, "macos", arch).unwrap();
+                assert!(
+                    !reachable.contains(&key),
+                    "{key} is a key every macOS copy looks up"
+                );
             }
         }
     }
