@@ -86,4 +86,22 @@ describe("object table keyboard", () => {
     }
     expect(onToggleSelect).not.toHaveBeenCalled();
   });
+
+  it("keeps Space on a header or name button for the table, as before", async () => {
+    const { container, onToggleSelect } = await renderTable();
+    const table = container.querySelector("[tabindex='0']") as HTMLElement;
+    table.focus();
+    await act(async () => {
+      table.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }),
+      );
+    });
+    const nameHeader = [...container.querySelectorAll("th button")].find((b) =>
+      b.textContent?.includes("Name"),
+    ) as HTMLElement;
+    expect(nameHeader).toBeTruthy();
+    const event = await space(nameHeader);
+    expect(event.defaultPrevented).toBe(true);
+    expect(onToggleSelect).toHaveBeenCalledWith("photos/");
+  });
 });

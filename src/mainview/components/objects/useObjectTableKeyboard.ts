@@ -112,12 +112,13 @@ export function useObjectTableKeyboard({
           break;
         }
         case " ": {
-          // Space on a control inside the table (a row's checkbox, "Select
-          // all", a name button) belongs to that control, as before.
+          // Space on a checkbox ("Select all" or a row's) toggles that
+          // checkbox, as the Base UI checkbox did. Space anywhere else in
+          // the table (header and name buttons too) toggles the focused row.
           const target = e.target as HTMLElement;
           if (
             target !== e.currentTarget &&
-            target.closest("input, button, textarea, select, [role=checkbox]")
+            target.closest("input[type=checkbox], [role=checkbox]")
           ) {
             break;
           }
