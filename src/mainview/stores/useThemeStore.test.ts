@@ -18,17 +18,28 @@ describe("useThemeStore", () => {
     localStorage.clear();
   });
 
-  it("defaults to dark", async () => {
+  // B-8 (owner, 2026-12-17): a fresh install follows the OS, as FleetDeck
+  // does. Until then (v1.5.0 to B-7) the default was dark.
+  it("starts on System with nothing saved", async () => {
     const store = await loadStore();
-    expect(store.getState().theme).toBe("dark");
+    expect(store.getState().theme).toBe("system");
   });
 
-  it("loads a saved v1 choice", async () => {
+  it("loads a saved v1 (v1.5.0) choice as that mode", async () => {
     const light = await loadStore({ state: { theme: "light" }, version: 1 });
     expect(light.getState().theme).toBe("light");
 
     const dark = await loadStore({ state: { theme: "dark" }, version: 1 });
     expect(dark.getState().theme).toBe("dark");
+  });
+
+  it("loads a saved v2 choice and colour theme", async () => {
+    const store = await loadStore({
+      state: { theme: "light", colorTheme: "github" },
+      version: 2,
+    });
+    expect(store.getState().theme).toBe("light");
+    expect(store.getState().colorTheme).toBe("github");
   });
 
   it("migrates the legacy daisyUI names", async () => {
@@ -42,17 +53,35 @@ describe("useThemeStore", () => {
     expect(dim.getState().theme).toBe("dark");
   });
 
-  it("falls back to dark for an unknown legacy name", async () => {
+  it("falls back to dark for an unknown legacy name, as v1.5.0 did", async () => {
     const store = await loadStore({ state: { theme: "cupcake" }, version: 0 });
     expect(store.getState().theme).toBe("dark");
   });
 
-  it("toggle flips between light and dark", async () => {
+  it("keeps a saved System choice", async () => {
+    const store = await loadStore({
+      state: { theme: "system", colorTheme: "valeon" },
+      version: 3,
+    });
+    expect(store.getState().theme).toBe("system");
+  });
+
+  it("toggle cycles System → Light → Dark → System", async () => {
     const store = await loadStore();
     store.getState().toggle();
     expect(store.getState().theme).toBe("light");
     store.getState().toggle();
     expect(store.getState().theme).toBe("dark");
+    store.getState().toggle();
+    expect(store.getState().theme).toBe("system");
+  });
+
+  it("toggle leaves the mode alone under a single-variant colour theme", async () => {
+    const store = await loadStore();
+    store.getState().setColorTheme("nord");
+    store.getState().toggle();
+    expect(store.getState().theme).toBe("system");
+    expect(store.getState().colorTheme).toBe("nord");
   });
 
   it("setTheme sets the choice and it survives a reload", async () => {
@@ -71,47 +100,40 @@ describe("useThemeStore", () => {
 
     const v1 = await loadStore({ state: { theme: "light" }, version: 1 });
     expect(v1.getState().colorTheme).toBe("valeon");
-    expect(v1.getState().theme).toBe("light");
   });
 
-  it("keeps a chosen colour theme across a reload, with the light/dark choice", async () => {
+  it("keeps a chosen colour theme across a reload, with the mode", async () => {
     const store = await loadStore();
-    store.getState().setTheme("light");
+    store.getState().setTheme("dark");
     store.getState().setColorTheme("github");
 
     const saved = JSON.parse(localStorage.getItem(KEY) ?? "null");
     const reloaded = await loadStore(saved);
     expect(reloaded.getState().colorTheme).toBe("github");
-    expect(reloaded.getState().theme).toBe("light");
+    expect(reloaded.getState().theme).toBe("dark");
   });
 
   it("falls back to Valeon for an unknown saved colour theme", async () => {
     const store = await loadStore({
       state: { theme: "light", colorTheme: "monokai" },
-      version: 2,
+      version: 3,
     });
     expect(store.getState().colorTheme).toBe("valeon");
     expect(store.getState().theme).toBe("light");
   });
 
-  it("toggle leaves the colour theme alone", async () => {
-    const store = await loadStore();
-    store.getState().setColorTheme("catppuccin");
-    store.getState().toggle();
-    expect(store.getState().colorTheme).toBe("catppuccin");
-  });
-
-  it("resolves the variant on screen from both choices", async () => {
+  it("resolves the variant on screen from the mode, the OS and the colour theme", async () => {
     const { resolvedVariantOf } = await import("./useThemeStore");
-    expect(resolvedVariantOf({ theme: "light", colorTheme: "valeon" })).toBe(
-      "light",
-    );
-    expect(resolvedVariantOf({ theme: "dark", colorTheme: "github" })).toBe(
-      "dark",
-    );
+    const v = (theme: string, colorTheme: string, prefersDark: boolean) =>
+      resolvedVariantOf(
+        { theme, colorTheme } as Parameters<typeof resolvedVariantOf>[0],
+        prefersDark,
+      );
+    expect(v("light", "valeon", true)).toBe("light");
+    expect(v("dark", "github", false)).toBe("dark");
+    expect(v("system", "valeon", true)).toBe("dark");
+    expect(v("system", "valeon", false)).toBe("light");
     // Nord ships only a dark variant: it shows dark whatever the choice.
-    expect(resolvedVariantOf({ theme: "light", colorTheme: "nord" })).toBe(
-      "dark",
-    );
+    expect(v("light", "nord", false)).toBe("dark");
   });
 });

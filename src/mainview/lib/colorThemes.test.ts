@@ -7,6 +7,7 @@ import {
   type ColorThemeId,
   contrastRatio,
   cssVarsFor,
+  cycleThemeItem,
   DEFAULT_COLOR_THEME,
   getColorTheme,
   hexToHsl,
@@ -26,6 +27,7 @@ import {
   type ThemePalette,
   type ThemeToken,
   themeSnapshot,
+  windowThemeFor,
 } from "./colorThemes";
 
 describe("colour theme registry", () => {
@@ -73,21 +75,25 @@ const VALEON = getColorTheme("valeon");
 describe("resolveVariant", () => {
   it("follows the mode for two-variant themes and Valeon", () => {
     for (const t of [BOTH, VALEON]) {
-      expect(resolveVariant(t, "dark")).toBe("dark");
-      expect(resolveVariant(t, "light")).toBe("light");
+      expect(resolveVariant(t, "dark", false)).toBe("dark");
+      expect(resolveVariant(t, "light", true)).toBe("light");
+      expect(resolveVariant(t, "system", true)).toBe("dark");
+      expect(resolveVariant(t, "system", false)).toBe("light");
     }
   });
 
   it("uses the only variant whatever the mode", () => {
-    for (const mode of ["light", "dark"] as const) {
-      expect(resolveVariant(DARK_ONLY, mode)).toBe("dark");
-      expect(resolveVariant(LIGHT_ONLY, mode)).toBe("light");
+    for (const mode of ["system", "light", "dark"] as const) {
+      for (const prefersDark of [true, false]) {
+        expect(resolveVariant(DARK_ONLY, mode, prefersDark)).toBe("dark");
+        expect(resolveVariant(LIGHT_ONLY, mode, prefersDark)).toBe("light");
+      }
     }
   });
 
   it("leaves the theme it reads untouched", () => {
     const before = JSON.stringify(LIGHT_ONLY);
-    expect(resolveVariant(LIGHT_ONLY, "dark")).toBe("light");
+    expect(resolveVariant(LIGHT_ONLY, "dark", true)).toBe("light");
     expect(JSON.stringify(LIGHT_ONLY)).toBe(before);
   });
 });
@@ -105,6 +111,15 @@ describe("single-variant themes", () => {
     expect(onlyVariantNote(LIGHT_ONLY)).toBe("Sunny has only a light variant");
     expect(onlyVariantNote(BOTH)).toBeNull();
     expect(onlyVariantNote(VALEON)).toBeNull();
+  });
+
+  it("windowThemeFor passes the mode through unless there is one variant", () => {
+    for (const mode of ["system", "light", "dark"] as const) {
+      expect(windowThemeFor(BOTH, mode)).toBe(mode);
+      expect(windowThemeFor(VALEON, mode)).toBe(mode);
+      expect(windowThemeFor(DARK_ONLY, mode)).toBe("dark");
+      expect(windowThemeFor(LIGHT_ONLY, mode)).toBe("light");
+    }
   });
 });
 
@@ -469,5 +484,33 @@ describe("theme storage", () => {
       "object0-theme",
       "object0-theme-snapshot",
     ]);
+  });
+});
+
+describe("cycleThemeItem", () => {
+  it("cycles System → Light → Dark and shows the mode", () => {
+    for (const id of ["valeon", "github"] as const) {
+      const theme = getColorTheme(id);
+      expect(cycleThemeItem("system", theme)).toEqual({
+        disabled: false,
+        addon: "system",
+        next: "light",
+      });
+      expect(cycleThemeItem("light", theme).next).toBe("dark");
+      expect(cycleThemeItem("dark", theme).next).toBe("system");
+    }
+  });
+
+  it("is disabled with a short addon for a single-variant theme", () => {
+    expect(cycleThemeItem("light", getColorTheme("nord"))).toEqual({
+      disabled: true,
+      addon: "dark only",
+      next: "light",
+    });
+    expect(cycleThemeItem("dark", LIGHT_ONLY)).toEqual({
+      disabled: true,
+      addon: "light only",
+      next: "dark",
+    });
   });
 });

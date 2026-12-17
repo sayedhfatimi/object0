@@ -28,7 +28,7 @@ const SCRIPT = (() => {
   return match[1];
 })();
 
-function run(storage: Record<string, string>) {
+function run(storage: Record<string, string>, prefersDark = true) {
   const classes = new Set<string>();
   const props = new Map<string, string>();
   const root = {
@@ -45,9 +45,13 @@ function run(storage: Record<string, string>) {
   const localStorage = {
     getItem: (key: string) => storage[key] ?? null,
   };
-  new Function("document", "localStorage", SCRIPT)(
+  const window = {
+    matchMedia: () => ({ matches: prefersDark }),
+  };
+  new Function("document", "localStorage", "window", SCRIPT)(
     { documentElement: root },
     localStorage,
+    window,
   );
   return {
     dark: classes.has("dark") && classes.has("dark-mode"),
@@ -102,15 +106,22 @@ describe("index.html start-up script", () => {
   const themed = COLOR_THEMES.filter((t) => t.id !== "valeon");
   it.each(themed)("applies $name the way resolveVariant does", (theme) => {
     const snapshot = themeSnapshot(theme as ColorTheme) ?? "";
-    for (const mode of ["light", "dark"] as ThemeMode[]) {
-      const result = run({
-        [THEME_STORE_KEY]: store({ theme: mode, colorTheme: theme.id }, 2),
-        [SNAPSHOT_KEY]: snapshot,
-      });
-      const variant = resolveVariant(theme, mode);
-      expect(result.dark, mode).toBe(variant === "dark");
-      expect(result.vars).toEqual(cssVarsFor(theme, variant));
-      expect(result.background).toBe(theme.variants[variant]?.windowBackground);
+    for (const mode of ["system", "light", "dark"] as ThemeMode[]) {
+      for (const prefersDark of [true, false]) {
+        const result = run(
+          {
+            [THEME_STORE_KEY]: store({ theme: mode, colorTheme: theme.id }, 3),
+            [SNAPSHOT_KEY]: snapshot,
+          },
+          prefersDark,
+        );
+        const variant = resolveVariant(theme, mode, prefersDark);
+        expect(result.dark, `${mode} ${prefersDark}`).toBe(variant === "dark");
+        expect(result.vars).toEqual(cssVarsFor(theme, variant));
+        expect(result.background).toBe(
+          theme.variants[variant]?.windowBackground,
+        );
+      }
     }
   });
 
@@ -129,17 +140,18 @@ describe("index.html start-up script", () => {
         [SNAPSHOT_KEY]: "{nope",
       },
     ]) {
-      expect(run(storage)).toEqual(valeon(false));
+      expect(run(storage, true)).toEqual(valeon(false));
     }
   });
 
-  it("falls back to dark Valeon when the store JSON doesn't parse", () => {
-    expect(run({ [THEME_STORE_KEY]: "{nope" })).toEqual(valeon(true));
+  it("follows the OS when the store JSON doesn't parse, as the store does", () => {
+    expect(run({ [THEME_STORE_KEY]: "{nope" }, true)).toEqual(valeon(true));
+    expect(run({ [THEME_STORE_KEY]: "{nope" }, false)).toEqual(valeon(false));
   });
 
   it("reads what the theme store and ThemeProvider actually save", async () => {
     for (const theme of COLOR_THEMES) {
-      for (const mode of ["light", "dark"] as ThemeMode[]) {
+      for (const mode of ["system", "light", "dark"] as ThemeMode[]) {
         vi.resetModules();
         localStorage.clear();
         const { useThemeStore } = await import("@/stores/useThemeStore");
@@ -152,8 +164,8 @@ describe("index.html start-up script", () => {
           const value = localStorage.getItem(key);
           if (value !== null) storage[key] = value;
         }
-        const variant = resolveVariant(theme, mode);
-        const result = run(storage);
+        const variant = resolveVariant(theme, mode, false);
+        const result = run(storage, false);
         expect(result.dark, `${theme.id} ${mode}`).toBe(variant === "dark");
         expect(result.vars).toEqual(cssVarsFor(theme, variant));
       }

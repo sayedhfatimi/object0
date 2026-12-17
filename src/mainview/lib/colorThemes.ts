@@ -673,11 +673,8 @@ export const COLOR_THEMES: readonly ColorTheme[] = [
   },
 ];
 
-/**
- * The user's light/dark choice, as `useThemeStore` keeps it. object0 has no
- * "system" option.
- */
-export type ThemeMode = "light" | "dark";
+/** The user's mode choice, as `useThemeStore` keeps it. */
+export type ThemeMode = "system" | "light" | "dark";
 
 const BY_ID = new Map<ColorThemeId, ColorTheme>(
   COLOR_THEMES.map((theme) => [theme.id, theme]),
@@ -705,16 +702,19 @@ export function isSingleVariant(theme: ColorTheme): boolean {
 
 /**
  * The variant to show. Themes with both variants (and Valeon) follow the
- * mode; a single-variant theme always shows its one variant. The stored mode
- * is never changed.
+ * mode, System following the OS; a single-variant theme always shows its
+ * one variant. The stored mode is never changed.
  */
 export function resolveVariant(
   theme: ColorTheme,
   mode: ThemeMode,
+  prefersDark: boolean,
 ): ThemeVariant {
   const variants = variantsOf(theme);
   if (variants.length === 1 && variants[0]) return variants[0];
-  return mode;
+  if (mode === "dark") return "dark";
+  if (mode === "light") return "light";
+  return prefersDark ? "dark" : "light";
 }
 
 /** Copy shown beside the disabled mode controls, or null. */
@@ -722,6 +722,30 @@ export function onlyVariantNote(theme: ColorTheme): string | null {
   const variants = variantsOf(theme);
   if (variants.length !== 1) return null;
   return `${theme.name} has only a ${variants[0]} variant`;
+}
+
+/**
+ * The theme toggle (Ctrl+\\, the palette): System → Light → Dark, with the
+ * mode as its addon. Under a single-variant theme it is disabled and its
+ * addon says so briefly ("dark only"); cycling leaves the mode as it is.
+ */
+export function cycleThemeItem(
+  mode: ThemeMode,
+  theme: ColorTheme,
+): { disabled: boolean; addon: string; next: ThemeMode } {
+  const variants = variantsOf(theme);
+  if (variants.length === 1) {
+    return { disabled: true, addon: `${variants[0]} only`, next: mode };
+  }
+  const next: ThemeMode =
+    mode === "system" ? "light" : mode === "light" ? "dark" : "system";
+  return { disabled: false, addon: mode, next };
+}
+
+/** What to pass to `window:set-theme` for the native window. */
+export function windowThemeFor(theme: ColorTheme, mode: ThemeMode): ThemeMode {
+  const variants = variantsOf(theme);
+  return variants.length === 1 && variants[0] ? variants[0] : mode;
 }
 
 /** Inline custom properties for a variant; `{}` for Valeon. */

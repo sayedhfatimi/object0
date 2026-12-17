@@ -1,7 +1,9 @@
+import { useSyncExternalStore } from "react";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import {
   type ColorThemeId,
+  cycleThemeItem,
   DEFAULT_COLOR_THEME,
   getColorTheme,
   isColorThemeId,
@@ -14,10 +16,11 @@ import {
 export type Theme = ThemeMode;
 
 interface ThemeState {
-  /** The user's light/dark choice. */
+  /** The user's mode choice: System follows the OS. */
   theme: Theme;
-  /** The colour theme drawn on top of the light/dark choice. */
+  /** The colour theme drawn in the chosen mode. */
   colorTheme: ColorThemeId;
+  /** Cycles System → Light → Dark; a no-op under a single-variant theme. */
   toggle: () => void;
   setTheme: (theme: Theme) => void;
   setColorTheme: (colorTheme: ColorThemeId) => void;
@@ -25,10 +28,14 @@ interface ThemeState {
 
 type PersistedTheme = Pick<ThemeState, "theme" | "colorTheme">;
 
+function isThemeMode(value: unknown): value is Theme {
+  return value === "system" || value === "light" || value === "dark";
+}
+
 /**
- * The light/dark choice from any saved payload: v1 (`{ theme }`) and the
- * daisyUI names saved before it (`light-nord`, `dark-dim`). Anything else is
- * dark, as in v1.5.0.
+ * The mode from a payload saved before v3: v2 and v1 (`{ theme }`) and the
+ * daisyUI names before them (`light-nord`, `dark-dim`) hold light or dark.
+ * Anything else is dark, as in v1.5.0.
  */
 function migrateTheme(old: unknown): Theme {
   return old === "light-nord" || old === "light" ? "light" : "dark";
@@ -41,10 +48,13 @@ function readColorTheme(value: unknown): ColorThemeId {
 export const useThemeStore = create<ThemeState>()(
   persist(
     (set) => ({
-      theme: "dark",
+      // A fresh install follows the OS, as FleetDeck does.
+      theme: "system",
       colorTheme: DEFAULT_COLOR_THEME,
       toggle: () =>
-        set((s) => ({ theme: s.theme === "dark" ? "light" : "dark" })),
+        set((s) => ({
+          theme: cycleThemeItem(s.theme, getColorTheme(s.colorTheme)).next,
+        })),
       setTheme: (theme) => set({ theme }),
       setColorTheme: (colorTheme) => set({ colorTheme }),
     }),
@@ -55,7 +65,8 @@ export const useThemeStore = create<ThemeState>()(
         theme: state.theme,
         colorTheme: state.colorTheme,
       }),
-      // v0: daisyUI names; v1: `{ theme }`; v2 adds `colorTheme`.
+      // v0: daisyUI names; v1: `{ theme }`; v2 adds `colorTheme`; v3 adds
+      // the System mode. Every earlier payload holds light or dark.
       migrate: (persisted): PersistedTheme => {
         const old = persisted as Partial<Record<keyof PersistedTheme, unknown>>;
         return {
@@ -67,26 +78,57 @@ export const useThemeStore = create<ThemeState>()(
         const saved = persisted as Partial<PersistedTheme> | undefined;
         return {
           ...current,
-          theme:
-            saved?.theme === "light" || saved?.theme === "dark"
-              ? saved.theme
-              : current.theme,
+          theme: isThemeMode(saved?.theme) ? saved.theme : current.theme,
           colorTheme: readColorTheme(saved?.colorTheme ?? current.colorTheme),
         };
       },
-      version: 2,
+      version: 3,
     },
   ),
 );
 
-/** The variant on screen: a single-variant colour theme overrides the choice. */
+/** The variant on screen, from the mode, the OS preference and the colour theme. */
 export function resolvedVariantOf(
   state: Pick<ThemeState, "theme" | "colorTheme">,
+  prefersDark: boolean,
 ): ThemeVariant {
-  return resolveVariant(getColorTheme(state.colorTheme), state.theme);
+  return resolveVariant(
+    getColorTheme(state.colorTheme),
+    state.theme,
+    prefersDark,
+  );
+}
+
+const DARK_QUERY = "(prefers-color-scheme: dark)";
+
+function subscribePrefersDark(onChange: () => void): () => void {
+  if (typeof window === "undefined" || !window.matchMedia) return () => {};
+  const mq = window.matchMedia(DARK_QUERY);
+  mq.addEventListener("change", onChange);
+  return () => mq.removeEventListener("change", onChange);
+}
+
+function readPrefersDark(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    !!window.matchMedia &&
+    window.matchMedia(DARK_QUERY).matches
+  );
+}
+
+/** The OS light/dark preference, updated live. */
+export function usePrefersDark(): boolean {
+  return useSyncExternalStore(
+    subscribePrefersDark,
+    readPrefersDark,
+    () => false,
+  );
 }
 
 /** The light/dark variant actually shown, for components that draw by it. */
 export function useResolvedTheme(): ThemeVariant {
-  return useThemeStore(resolvedVariantOf);
+  const prefersDark = usePrefersDark();
+  const theme = useThemeStore((s) => s.theme);
+  const colorTheme = useThemeStore((s) => s.colorTheme);
+  return resolvedVariantOf({ theme, colorTheme }, prefersDark);
 }
