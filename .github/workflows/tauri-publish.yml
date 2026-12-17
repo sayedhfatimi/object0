@@ -16,7 +16,28 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  check-tag:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check the tag exists
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Tag must look like v1.2.3 or v1.2.3-rc.1 (got: $RELEASE_TAG)"
+            exit 1
+          fi
+          if ! gh api "repos/$REPO/git/ref/tags/$RELEASE_TAG" --silent; then
+            echo "::error::$REPO has no tag $RELEASE_TAG; a rebuild builds the tag's own commit."
+            exit 1
+          fi
+
   publish-tauri:
+    needs: check-tag
     strategy:
       fail-fast: false
       max-parallel: 1
@@ -72,8 +93,12 @@ jobs:
     runs-on: ${{ matrix.platform }}
 
     steps:
+      # The tag's own commit, never the branch this was started from;
+      # refs/tags/ so a branch of the same name can't win.
       - name: Checkout
         uses: actions/checkout@v5
+        with:
+          ref: refs/tags/${{ inputs.tag }}
 
       - name: Setup Node.js
         uses: actions/setup-node@v5
@@ -181,8 +206,12 @@ jobs:
     runs-on: ${{ matrix.platform }}
 
     steps:
+      # The tag's own commit, never the branch this was started from;
+      # refs/tags/ so a branch of the same name can't win.
       - name: Checkout
         uses: actions/checkout@v5
+        with:
+          ref: refs/tags/${{ inputs.tag }}
 
       - name: Setup Node.js
         uses: actions/setup-node@v5
