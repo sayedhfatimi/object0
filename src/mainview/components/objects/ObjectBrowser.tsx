@@ -84,7 +84,7 @@ export function ObjectBrowser() {
   if (error) {
     return (
       <EmptyState
-        icon={<IconTriangleExclamation className="size-12 opacity-40" />}
+        icon={<IconTriangleExclamation />}
         title="Error loading objects"
         description={error}
         action={
@@ -149,7 +149,7 @@ export function ObjectBrowser() {
   if (objects.length === 0 && prefixes.length === 0) {
     return (
       <EmptyState
-        icon={<IconFolderOpen className="size-12 opacity-40" />}
+        icon={<IconFolderOpen />}
         title={currentPrefix ? "Empty folder" : "Empty bucket"}
         description="No objects found at this location."
         action={
@@ -172,7 +172,7 @@ export function ObjectBrowser() {
   ) {
     return (
       <EmptyState
-        icon={<IconMagnifyingGlass className="size-12 opacity-40" />}
+        icon={<IconMagnifyingGlass />}
         title="No matches"
         description={`No objects matching "${filters.search}"`}
         hint="Try a shorter or broader search term."
