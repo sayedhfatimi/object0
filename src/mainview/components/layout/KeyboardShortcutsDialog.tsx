@@ -1,12 +1,6 @@
-import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
+import { useState } from "react";
+import { Button } from "@/components/app/Button";
+import { ModalDialog } from "@/components/app/Overlay";
 import { IconKeyboard } from "@/lib/icons";
 
 const SHORTCUTS: { combo: string; label: string }[] = [
@@ -25,28 +19,27 @@ const SHORTCUTS: { combo: string; label: string }[] = [
 ];
 
 export function KeyboardShortcutsDialog() {
+  const [open, setOpen] = useState(false);
+
   return (
-    <Dialog>
-      <DialogTrigger
-        render={
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            className="no-drag"
-            title="Keyboard Shortcuts"
-            aria-label="Keyboard shortcuts"
-          >
-            <IconKeyboard className="size-4" />
-          </Button>
-        }
-      />
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>Keyboard Shortcuts</DialogTitle>
-          <DialogDescription>
-            Quick reference for available keyboard shortcuts.
-          </DialogDescription>
-        </DialogHeader>
+    <>
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        className="no-drag"
+        onClick={() => setOpen(true)}
+        title="Keyboard Shortcuts"
+        aria-label="Keyboard shortcuts"
+      >
+        <IconKeyboard className="size-4" />
+      </Button>
+      <ModalDialog
+        open={open}
+        onClose={() => setOpen(false)}
+        title="Keyboard Shortcuts"
+        description="Quick reference for available keyboard shortcuts."
+        widthClass="max-w-md"
+      >
         <div className="flex flex-col gap-1.5 text-sm">
           {SHORTCUTS.map((s) => (
             <div
@@ -60,7 +53,7 @@ export function KeyboardShortcutsDialog() {
             </div>
           ))}
         </div>
-      </DialogContent>
-    </Dialog>
+      </ModalDialog>
+    </>
   );
 }

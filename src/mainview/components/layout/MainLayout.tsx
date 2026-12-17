@@ -1,7 +1,7 @@
 import { lazy, Suspense } from "react";
+import { SidebarInset, SidebarProvider } from "@/components/app/Sidebar";
 import { useTabStore, useUIStore } from "@/stores";
 import { DetailPanel } from "../objects/DetailPanel";
-import { SidebarInset, SidebarProvider } from "../ui/sidebar";
 import { ContentArea } from "./ContentArea";
 import { Sidebar } from "./Sidebar";
 import { StatusBar } from "./StatusBar";
@@ -77,7 +77,7 @@ export function MainLayout() {
       className="h-screen flex-col"
     >
       <div className="flex flex-1 overflow-hidden">
-        {/* Shadcn Sidebar primitive — collapse wired to useUIStore */}
+        {/* In-flow sidebar column (full height) — collapse wired to useUIStore */}
         <Sidebar />
 
         {/* Main content area — slightly translucent so the ambient particle
@@ -88,8 +88,8 @@ export function MainLayout() {
           <div className="flex flex-1 overflow-hidden">
             <ContentArea />
           </div>
-          {/* Status bar lives inside the content column so it doesn't render
-              under the fixed sidebar and aligns with the sidebar footer. */}
+          {/* Status bar lives inside the content column so it sits beside the
+              sidebar and aligns with the sidebar footer. */}
           <StatusBar />
         </SidebarInset>
       </div>

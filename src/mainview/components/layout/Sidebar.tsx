@@ -1,6 +1,17 @@
 import type { ProfileInfo } from "@shared/profile.types";
 import { PROVIDER_LABELS } from "@shared/profile.types";
 import { useMemo, useState } from "react";
+import { Button } from "@/components/app/Button";
+import {
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupLabel,
+  SidebarHeader,
+  Sidebar as SidebarPrimitive,
+  SidebarRail,
+  SidebarTrigger,
+} from "@/components/app/Sidebar";
 import { useS3Buckets } from "@/hooks";
 import {
   IconArrowsRotate,
@@ -8,6 +19,7 @@ import {
   IconBucket,
   IconCloud,
   IconCloudArrowUp,
+  type IconComponent,
   IconDigitalOcean,
   IconFire,
   IconGear,
@@ -25,17 +37,6 @@ import { ConfirmDialog } from "../common/ConfirmDialog";
 import { toast } from "../common/Toast";
 import { ProfileForm } from "../profiles/ProfileForm";
 import { ProfileList } from "../profiles/ProfileList";
-import { Button } from "../ui/button";
-import {
-  SidebarContent,
-  SidebarFooter,
-  SidebarGroup,
-  SidebarGroupLabel,
-  SidebarHeader,
-  Sidebar as SidebarPrimitive,
-  SidebarRail,
-  SidebarTrigger,
-} from "../ui/sidebar";
 import { SidebarFavorites } from "./SidebarFavorites";
 
 export function Sidebar() {
@@ -86,7 +87,7 @@ export function Sidebar() {
   };
 
   return (
-    <SidebarPrimitive collapsible="icon">
+    <SidebarPrimitive>
       {/* ── Header: active profile summary + collapse toggle ── */}
       <SidebarHeader className="border-border border-b px-2 py-2">
         <div className="flex items-center gap-2 group-data-[collapsible=icon]:justify-center">
@@ -297,10 +298,8 @@ export function Sidebar() {
 }
 
 /* ── Provider icon map ── */
-type LucideIconComponent = React.ComponentType<{ className?: string }>;
-
-function providerIcon(provider: string): LucideIconComponent {
-  const map: Record<string, LucideIconComponent> = {
+function providerIcon(provider: string): IconComponent {
+  const map: Record<string, IconComponent> = {
     aws: IconAws,
     r2: IconCloud,
     spaces: IconDigitalOcean,

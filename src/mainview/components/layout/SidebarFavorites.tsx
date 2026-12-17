@@ -1,5 +1,4 @@
 import type { ProfileInfo } from "@shared/profile.types";
-import { IconBucket, IconStar } from "@/lib/icons";
 import {
   SidebarGroup,
   SidebarGroupAction,
@@ -7,7 +6,8 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
-} from "../ui/sidebar";
+} from "@/components/app/Sidebar";
+import { IconBucket, IconStar } from "@/lib/icons";
 
 interface FavoriteEntry {
   profileId: string;
