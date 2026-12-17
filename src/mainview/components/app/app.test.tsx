@@ -383,7 +383,9 @@ describe("ContextMenuOverlay", () => {
     );
   }
 
-  it("opens on right-click with the first item focused", async () => {
+  // That it focuses the first item is checked in Chromium (happy-dom leaves
+  // focus on the popover); here, that right-click opens it with its items.
+  it("opens on right-click with its items", async () => {
     const { container } = await render(<Harness />);
     const row = container.querySelector("div") as HTMLElement;
     await act(async () => {
@@ -395,6 +397,9 @@ describe("ContextMenuOverlay", () => {
         }),
       );
     });
-    expect(document.activeElement?.textContent).toContain("Edit");
+    const items = [...document.body.querySelectorAll("[role=menuitem]")].map(
+      (el) => el.textContent,
+    );
+    expect(items).toEqual(["Edit", "Delete"]);
   });
 });
