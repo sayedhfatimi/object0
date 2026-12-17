@@ -22,7 +22,7 @@ import {
   useProfileStore,
   useUIStore,
 } from "@/stores";
-import { Progress } from "../ui/progress";
+import { Progress } from "../app/Progress";
 
 export function StatusBar() {
   const profile = useProfileStore((s) => s.activeProfile);
@@ -142,7 +142,11 @@ export function StatusBar() {
 
       <div className="flex items-center gap-3">
         {selectedKeys.size > 0 && (
-          <span className="text-primary/70" role="status" aria-live="polite">
+          <span
+            className="text-fg-brand-primary/70"
+            role="status"
+            aria-live="polite"
+          >
             <IconCheckDouble className="mr-0.5 inline size-3" />
             {selectedKeys.size} selected ({formatBytes(selectedSize)})
           </span>
@@ -178,7 +182,11 @@ export function StatusBar() {
             </span>
             {runningJobs.length > 0 && totalBytes > 0 && (
               <>
-                <Progress value={aggregatePercent} className="h-1.5 w-20" />
+                <Progress
+                  value={aggregatePercent}
+                  className="h-1.5 w-20"
+                  aria-label="Overall job progress"
+                />
                 <span className="tabular-nums">{aggregatePercent}%</span>
                 {aggregateSpeed > 0 && (
                   <span>{formatSpeed(aggregateSpeed)}</span>
@@ -196,7 +204,7 @@ export function StatusBar() {
                 : folderSyncActive > 0
                   ? "text-success/70"
                   : "text-foreground/40"
-            } hover:text-primary`}
+            } hover:text-fg-brand-primary`}
             onClick={() => setFolderSyncPanelOpen(true)}
             title="Live Folder Sync"
           >
