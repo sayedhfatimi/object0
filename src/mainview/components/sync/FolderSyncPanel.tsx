@@ -166,7 +166,7 @@ export function FolderSyncPanel() {
             <Button
               variant="ghost"
               size="xs"
-              className="h-5 min-h-5 gap-1 px-1.5 text-[10px] text-foreground/55 hover:text-primary"
+              className="h-5 min-h-5 gap-1 px-1.5 text-[10px] text-foreground/55 hover:text-fg-brand-primary"
               onClick={() => setAddDialogOpen(true)}
               title="Add Live Sync Rule"
             >
@@ -252,8 +252,8 @@ export function FolderSyncPanel() {
 
             {!loading && rules.length === 0 && (
               <div className="flex flex-col items-center justify-center gap-3 p-8">
-                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10">
-                  <IconFolderOpen className="size-6 text-primary" />
+                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-solid/10">
+                  <IconFolderOpen className="size-6 text-fg-brand-primary" />
                 </div>
                 <div className="text-center">
                   <p className="font-medium text-sm">No live sync rules</p>

@@ -96,7 +96,7 @@ export function Sidebar() {
                 {(() => {
                   const ProviderIcon = providerIcon(activeProfile.provider);
                   return (
-                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-solid/10 text-fg-brand-primary">
                       <ProviderIcon className="size-4" />
                     </div>
                   );
@@ -161,7 +161,7 @@ export function Sidebar() {
             <Button
               variant="ghost"
               size="icon-sm"
-              className="text-foreground/40 hover:text-primary group-data-[collapsible=icon]:hidden"
+              className="text-foreground/40 hover:text-fg-brand-primary group-data-[collapsible=icon]:hidden"
               onClick={() => setAddingProfile(true)}
               title="Add Profile"
             >
@@ -172,8 +172,8 @@ export function Sidebar() {
           {/* Profile list — rendered as SidebarMenu items */}
           {profiles.length === 0 ? (
             <div className="flex flex-col items-center gap-3 p-4 group-data-[collapsible=icon]:hidden">
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10">
-                <IconCloudArrowUp className="size-5 text-primary" />
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-solid/10">
+                <IconCloudArrowUp className="size-5 text-fg-brand-primary" />
               </div>
               <div className="text-center">
                 <p className="font-medium text-sm">No profiles yet</p>
@@ -219,7 +219,7 @@ export function Sidebar() {
               <Button
                 variant="ghost"
                 size="icon-sm"
-                className="text-foreground/40 hover:text-primary group-data-[collapsible=icon]:hidden"
+                className="text-foreground/40 hover:text-fg-brand-primary group-data-[collapsible=icon]:hidden"
                 onClick={refreshBuckets}
                 title="Refresh Buckets"
               >

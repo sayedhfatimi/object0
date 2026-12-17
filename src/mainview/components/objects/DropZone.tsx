@@ -125,9 +125,9 @@ export function DropZone({ children }: DropZoneProps) {
 
       {/* Drop overlay */}
       {dragging && (
-        <div className="absolute inset-0 z-40 flex items-center justify-center bg-primary/10 backdrop-blur-sm">
-          <div className="flex flex-col items-center gap-3 rounded-2xl border-2 border-primary border-dashed bg-background/80 px-12 py-10">
-            <IconCloudArrowUp className="size-10 text-primary" />
+        <div className="absolute inset-0 z-40 flex items-center justify-center bg-brand-solid/10 backdrop-blur-sm">
+          <div className="flex flex-col items-center gap-3 rounded-2xl border-2 border-fg-brand-primary border-dashed bg-background/80 px-12 py-10">
+            <IconCloudArrowUp className="size-10 text-fg-brand-primary" />
             <span className="font-semibold text-foreground text-sm">
               Drop files to upload
             </span>

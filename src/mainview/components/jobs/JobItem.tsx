@@ -45,17 +45,17 @@ function TypeIcon({ type }: { type: string }) {
     case "download":
       return <IconCloudArrowDown className={`${cls} text-info`} />;
     case "copy":
-      return <IconCopy className={`${cls} text-primary`} />;
+      return <IconCopy className={`${cls} text-fg-brand-primary`} />;
     case "move":
       return <IconScissors className={`${cls} text-warning`} />;
     case "delete":
       return <IconTrashCan className={`${cls} text-destructive`} />;
     case "sync":
-      return <IconArrowsRotate className={`${cls} text-primary`} />;
+      return <IconArrowsRotate className={`${cls} text-fg-brand-primary`} />;
     case "archive":
       return <IconFileZipper className={`${cls} text-secondary`} />;
     default:
-      return <IconArrowsRotate className={`${cls} text-primary`} />;
+      return <IconArrowsRotate className={`${cls} text-fg-brand-primary`} />;
   }
 }
 
@@ -218,7 +218,7 @@ const JobItemInner = function JobItemInner({ job }: JobItemProps) {
                       "h-full transition-all",
                       job.status === "running"
                         ? "bg-linear-to-r from-primary to-info"
-                        : "bg-primary/60",
+                        : "bg-brand-solid/60",
                     )}
                   />
                 </ProgressPrimitive.Track>
