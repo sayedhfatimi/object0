@@ -68,6 +68,10 @@ describe("ObjectContextMenu", () => {
 
     // Escape closes it and gives focus back to the table.
     await key({ key: "Escape" }, document.activeElement as HTMLElement);
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 400));
+    });
+    expect(document.body.querySelectorAll("[role=menuitem]")).toHaveLength(0);
     expect(document.activeElement).toBe(table);
   });
 
