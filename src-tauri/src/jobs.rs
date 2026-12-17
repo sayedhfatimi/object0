@@ -417,12 +417,9 @@ pub(crate) fn emit_update_available_event(
     version: &str,
     update_available: bool,
     update_ready: bool,
+    mode: UpdateMode,
 ) {
-    let payload = UpdateAvailableEventPayload {
-        version: version.to_string(),
-        update_available,
-        update_ready,
-    };
+    let payload = update_available_payload(version, update_available, update_ready, mode);
     let _ = app.emit("update:available", payload);
 }
 

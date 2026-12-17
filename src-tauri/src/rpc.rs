@@ -1423,20 +1423,32 @@ pub(crate) async fn rpc_request(
         }
 
         RpcMethod::UpdaterCheck => {
-            let (cached_version, cached_ready) = updater_cached_state(&app);
+            let mode = current_update_mode();
             let current_version = env!("CARGO_PKG_VERSION").to_string();
+            if mode == UpdateMode::Unavailable {
+                // No update channel: never contact the update server.
+                return Ok(updater_check_response(
+                    mode,
+                    current_version,
+                    false,
+                    false,
+                    String::new(),
+                ));
+            }
+
+            let (cached_version, cached_ready) = updater_cached_state(&app);
 
             let updater = match configured_updater(&app) {
                 Ok(updater) => updater,
                 Err(err) => {
                     let version = cached_version.unwrap_or(current_version);
-                    return Ok(json!({
-                        "version": version,
-                        "hash": "",
-                        "updateAvailable": cached_ready,
-                        "updateReady": cached_ready,
-                        "error": format!("Updater unavailable: {err}")
-                    }));
+                    return Ok(updater_check_response(
+                        mode,
+                        version,
+                        cached_ready,
+                        cached_ready,
+                        format!("Updater unavailable: {err}"),
+                    ));
                 }
             };
 
@@ -1445,33 +1457,33 @@ pub(crate) async fn rpc_request(
                     let version = update.version;
                     let update_ready =
                         cached_ready && cached_version.as_deref() == Some(version.as_str());
-                    Ok(json!({
-                        "version": version,
-                        "hash": "",
-                        "updateAvailable": true,
-                        "updateReady": update_ready,
-                        "error": ""
-                    }))
+                    Ok(updater_check_response(
+                        mode,
+                        version,
+                        true,
+                        update_ready,
+                        String::new(),
+                    ))
                 }
                 Ok(None) => {
                     let version = cached_version.unwrap_or(current_version);
-                    Ok(json!({
-                        "version": version,
-                        "hash": "",
-                        "updateAvailable": cached_ready,
-                        "updateReady": cached_ready,
-                        "error": ""
-                    }))
+                    Ok(updater_check_response(
+                        mode,
+                        version,
+                        cached_ready,
+                        cached_ready,
+                        String::new(),
+                    ))
                 }
                 Err(err) => {
                     let version = cached_version.unwrap_or(current_version);
-                    Ok(json!({
-                        "version": version,
-                        "hash": "",
-                        "updateAvailable": cached_ready,
-                        "updateReady": cached_ready,
-                        "error": format!("Update check failed: {err}")
-                    }))
+                    Ok(updater_check_response(
+                        mode,
+                        version,
+                        cached_ready,
+                        cached_ready,
+                        format!("Update check failed: {err}"),
+                    ))
                 }
             }
         }

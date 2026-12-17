@@ -48,15 +48,28 @@ export function StatusBar() {
 
   // ── Update status ──
   const [updateVersion, setUpdateVersion] = useState<string | null>(null);
+  const [updateAvailable, setUpdateAvailable] = useState(false);
   const [updateReady, setUpdateReady] = useState(false);
+  const [updateMode, setUpdateMode] = useState<
+    "selfUpdate" | "packageManager" | "unavailable" | null
+  >(null);
   const [applying, setApplying] = useState(false);
 
   useEffect(() => {
     return onEvent("update:available", (data) => {
       setUpdateVersion(data.version);
+      setUpdateAvailable(data.updateAvailable);
       setUpdateReady(data.updateReady);
+      setUpdateMode(data.mode);
     });
   }, []);
+
+  // A package-manager install only hears that a version exists; the package
+  // manager installs it, so there is no apply action.
+  const packageManagerNotice =
+    updateMode === "packageManager" && updateAvailable && updateVersion
+      ? `object0 v${updateVersion} is available. This copy was installed with a package manager, so update it there (on Arch, object0-bin from the AUR).`
+      : null;
 
   const handleApplyUpdate = useCallback(async () => {
     setApplying(true);
@@ -205,6 +218,15 @@ export function StatusBar() {
             <IconArrowUpRightFromSquare className="size-3" />
             {applying ? "Updating…" : `Update to v${updateVersion}`}
           </button>
+        )}
+        {packageManagerNotice && (
+          <span
+            className="max-w-[60vw] truncate text-info"
+            role="status"
+            title={packageManagerNotice}
+          >
+            {packageManagerNotice}
+          </span>
         )}
       </div>
     </div>
