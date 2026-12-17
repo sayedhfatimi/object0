@@ -1353,9 +1353,11 @@ pub(crate) async fn rpc_request(
 
             stop_folder_sync_rule(&app, &input.id);
             save_folder_sync_rules_records(&rules)?;
-            let _ = forget_folder_sync_records_with(&input.id, || {
+            if let Err(err) = forget_folder_sync_records_with(&input.id, || {
                 remove_folder_sync_file_records(&input.id)
-            });
+            }) {
+                eprintln!("Removed folder sync rule {}, but its records stay: {err}", input.id);
+            }
 
             let state = app.state::<AppState>();
             if let Ok(mut runtime) = lock_state(&state.folder_sync) {
