@@ -736,7 +736,6 @@ struct DownloadInput {
     profile_id: String,
     bucket: String,
     key: String,
-    local_path: String,
 }
 
 #[derive(Debug, Deserialize)]

@@ -87,7 +87,6 @@ export function ObjectContextMenu({ menu, onRename }: ObjectContextMenuProps) {
           profileId,
           bucket,
           key: objectKey,
-          localPath: `~/Downloads/${fileName}`,
         });
         useUIStore.getState().setJobPanelOpen(true);
         toast.info(`Downloading ${fileName}`);

@@ -152,7 +152,6 @@ export function ObjectToolbar() {
             profileId,
             bucket,
             key,
-            localPath: `~/Downloads/${key.split("/").pop()}`,
           });
           if (!started) {
             useUIStore.getState().setJobPanelOpen(true);
