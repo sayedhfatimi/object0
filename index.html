@@ -14,17 +14,19 @@
       (() => {
         try {
           // The theme store's zustand JSON (src/mainview/stores/useThemeStore.ts),
-          // read as its migrate does: "light" (and the daisyUI "light-nord")
-          // is light, anything else or nothing is dark.
-          let isDark = true;
+          // read as the store does: "system" (and nothing saved, or JSON that
+          // doesn't parse) follows the OS; a saved "light" (or the daisyUI
+          // "light-nord") is light; any other saved name is dark.
+          const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+          let isDark = prefersDark;
           let colorTheme = "valeon";
           try {
             const saved = JSON.parse(localStorage.getItem("object0-theme") || "null");
             const state = saved?.state;
-            if (state) {
+            if (state && state.theme !== "system") {
               isDark = !(state.theme === "light" || state.theme === "light-nord");
-              if (typeof state.colorTheme === "string") colorTheme = state.colorTheme;
             }
+            if (typeof state?.colorTheme === "string") colorTheme = state.colorTheme;
           } catch {}
           let background = isDark ? "#161D19" : "#F2F8F4";
           let vars = null;
