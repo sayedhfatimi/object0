@@ -671,7 +671,8 @@ export const TEXT_PAIRS: readonly TextPair[] = [
   // it (name, provider badge and icon, pin star) uses its foreground.
   {
     id: "o0-list-row",
-    where: "object0: profile and bucket rows (ProfileList.tsx, BucketList.tsx)",
+    where:
+      "object0: profile and bucket rows (ProfileList.tsx:57, BucketList.tsx:59)",
     text: "--sidebar-foreground",
     on: { token: "--sidebar" },
   },
@@ -689,6 +690,46 @@ export const TEXT_PAIRS: readonly TextPair[] = [
       "object0: selected profile, bucket or favourite row, with its outlined provider badge, icons and star (ProfileList.tsx, BucketList.tsx, SidebarFavorites.tsx)",
     text: "--sidebar-accent-foreground",
     on: FILL,
+  },
+  {
+    id: "o0-hovered-profile-row",
+    where:
+      "object0: hovered profile row, name and badge (ProfileList.tsx:57, :76)",
+    text: "--sidebar-accent-foreground",
+    on: FILL,
+  },
+  {
+    id: "o0-favourite-profile-line",
+    where: "object0: a favourite's profile name (SidebarFavorites.tsx:64)",
+    text: "--sidebar-foreground",
+    textAlpha: 0.85,
+    on: { token: "--sidebar" },
+  },
+  {
+    id: "o0-bucket-section-label",
+    where: "object0: Pinned and All Buckets labels (BucketList.tsx:102, :108)",
+    text: "--sidebar-foreground",
+    textAlpha: 0.85,
+    on: { token: "--sidebar" },
+  },
+  {
+    id: "o0-palette-selected-hint",
+    where:
+      "object0: hint and icons on the selected palette or search item (CommandPalette.tsx:384, ObjectSearchDialog.tsx:103, :123)",
+    text: "--sidebar-accent-foreground",
+    on: FILL,
+  },
+  {
+    id: "o0-jobs-badge",
+    where: "object0: running jobs count (TopBar.tsx:152)",
+    text: "--background",
+    on: { token: "--status-pending" },
+  },
+  {
+    id: "o0-live-sync-badge",
+    where: "object0: live sync count (TopBar.tsx:179)",
+    text: "--background",
+    on: { token: "--status-running" },
   },
   // Not listed: toast descriptions. Sonner draws them in its own fixed
   // colours, not theme tokens; the lowest is 8.23:1.

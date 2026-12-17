@@ -186,9 +186,9 @@
    * bridge has no token for.
    */
   --color-success: hsl(var(--status-running));
-  --color-success-foreground: hsl(var(--primary-foreground));
+  --color-success-foreground: hsl(var(--background));
   --color-info: hsl(var(--status-pending));
-  --color-info-foreground: hsl(var(--primary-foreground));
+  --color-info-foreground: hsl(var(--background));
   --color-warning: var(--warning);
   --color-warning-foreground: var(--warning-foreground);
 }

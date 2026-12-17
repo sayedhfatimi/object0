@@ -12,6 +12,8 @@ vi.mock("@/lib/rpc-client", () => ({
 
 const { ProfileList } = await import("./profiles/ProfileList");
 const { BucketList } = await import("./buckets/BucketList");
+const { SidebarFavorites } = await import("./layout/SidebarFavorites");
+const { SidebarProvider } = await import("./app/Sidebar");
 
 /**
  * A selected list row draws on the bridge's selected-item fill, and
@@ -22,7 +24,7 @@ const { BucketList } = await import("./buckets/BucketList");
 const FILL = "bg-sidebar-accent";
 const ON_FILL = "text-sidebar-accent-foreground";
 const OFF_THEME =
-  /\b(text|bg|fill)-(info|warning|success|destructive|accent)\b|utility-/;
+  /\b(text|bg|fill)-(info|warning|success|destructive|accent)\b|utility-|\btext-foreground\/\d+|\btext-muted-foreground/;
 
 function classesUnder(el: Element): string[] {
   return [el, ...el.querySelectorAll("*")].map(
@@ -82,6 +84,40 @@ describe("selected list rows", () => {
     for (const cls of classesUnder(row)) {
       expect(cls).not.toMatch(OFF_THEME);
     }
+  });
+});
+
+describe("selected favourite", () => {
+  it("draws its name, profile line and star on the fill", async () => {
+    const { container } = await render(
+      <SidebarProvider open onOpenChange={() => {}}>
+        <SidebarFavorites
+          entries={[
+            { profileId: "p1", bucket: "photos" },
+            { profileId: "p1", bucket: "logs" },
+          ]}
+          profiles={[profile("p1", "r2")]}
+          activeProfileId="p1"
+          selectedBucket="photos"
+          onSelect={() => {}}
+          onToggleFavorite={() => {}}
+        />
+      </SidebarProvider>,
+    );
+    const item = [...container.querySelectorAll("li")].find((li) =>
+      li.textContent?.includes("photos"),
+    ) as HTMLElement;
+    for (const cls of classesUnder(item)) {
+      expect(cls).not.toMatch(OFF_THEME);
+    }
+    const star = item.querySelector(
+      'button[title="Unpin bucket"]',
+    ) as HTMLElement;
+    expect(star.className).toContain(ON_FILL);
+    const profileLine = [...item.querySelectorAll("span")].find(
+      (el) => el.textContent === "p1",
+    ) as HTMLElement;
+    expect(profileLine.className).toContain(ON_FILL);
   });
 });
 

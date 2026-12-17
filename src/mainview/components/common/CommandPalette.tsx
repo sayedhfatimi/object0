@@ -381,7 +381,7 @@ export function CommandPalette() {
                   <cmd.Icon className="size-4" />
                   <span className="flex-1">{cmd.label}</span>
                   {(cmd.note ?? cmd.hint) && (
-                    <span className="text-xs text-muted-foreground">
+                    <span className="text-xs text-muted-foreground group-data-[selected=true]/command-item:text-sidebar-accent-foreground">
                       {cmd.note ?? cmd.hint}
                     </span>
                   )}
