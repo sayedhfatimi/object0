@@ -172,11 +172,23 @@ pub(crate) fn env_var_non_empty(key: &str) -> Option<String> {
 /// a release build always checks the official feed against the official key.
 pub(crate) const UPDATER_OVERRIDES_ALLOWED: bool = cfg!(debug_assertions);
 
-fn updater_override(key: &str, allowed: bool) -> Option<String> {
+/// Reads a variable from the process environment: the lookup the running app
+/// passes to the override functions (tests pass their own).
+pub(crate) fn process_env(key: &str) -> Option<String> {
+    std::env::var(key).ok()
+}
+
+fn updater_override(
+    key: &str,
+    allowed: bool,
+    lookup: impl Fn(&str) -> Option<String>,
+) -> Option<String> {
     if !allowed {
         return None;
     }
-    env_var_non_empty(key)
+    lookup(key)
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
 }
 
 const UPDATER_OVERRIDE_VARS: [&str; 2] = ["OBJECT0_UPDATER_PUBKEY", "OBJECT0_UPDATER_ENDPOINTS"];
@@ -205,19 +217,24 @@ pub(crate) fn ignored_updater_overrides_warning(
 
 /// Logs [`ignored_updater_overrides_warning`] for the running build, once.
 pub(crate) fn warn_about_ignored_updater_overrides() {
-    if let Some(warning) =
-        ignored_updater_overrides_warning(UPDATER_OVERRIDES_ALLOWED, |key| std::env::var(key).ok())
+    if let Some(warning) = ignored_updater_overrides_warning(UPDATER_OVERRIDES_ALLOWED, process_env)
     {
         eprintln!("{warning}");
     }
 }
 
-pub(crate) fn updater_pubkey_override(allowed: bool) -> Option<String> {
-    updater_override("OBJECT0_UPDATER_PUBKEY", allowed)
+pub(crate) fn updater_pubkey_override(
+    allowed: bool,
+    lookup: impl Fn(&str) -> Option<String>,
+) -> Option<String> {
+    updater_override("OBJECT0_UPDATER_PUBKEY", allowed, lookup)
 }
 
-pub(crate) fn updater_endpoints_override(allowed: bool) -> Result<Option<Vec<Url>>, String> {
-    let Some(raw) = updater_override("OBJECT0_UPDATER_ENDPOINTS", allowed) else {
+pub(crate) fn updater_endpoints_override(
+    allowed: bool,
+    lookup: impl Fn(&str) -> Option<String>,
+) -> Result<Option<Vec<Url>>, String> {
+    let Some(raw) = updater_override("OBJECT0_UPDATER_ENDPOINTS", allowed, lookup) else {
         return Ok(None);
     };
 
@@ -240,8 +257,11 @@ pub(crate) fn updater_endpoints_override(allowed: bool) -> Result<Option<Vec<Url
     Ok(Some(endpoints))
 }
 
-pub(crate) fn updater_local_info_endpoint_for(allowed: bool) -> String {
-    let Some(raw) = updater_override("OBJECT0_UPDATER_ENDPOINTS", allowed) else {
+pub(crate) fn updater_local_info_endpoint_for(
+    allowed: bool,
+    lookup: impl Fn(&str) -> Option<String>,
+) -> String {
+    let Some(raw) = updater_override("OBJECT0_UPDATER_ENDPOINTS", allowed, lookup) else {
         return DEFAULT_UPDATER_ENDPOINT.to_string();
     };
 
@@ -253,7 +273,7 @@ pub(crate) fn updater_local_info_endpoint_for(allowed: bool) -> String {
 }
 
 pub(crate) fn updater_local_info_endpoint() -> String {
-    updater_local_info_endpoint_for(UPDATER_OVERRIDES_ALLOWED)
+    updater_local_info_endpoint_for(UPDATER_OVERRIDES_ALLOWED, process_env)
 }
 
 pub(crate) fn updater_local_info_base_url() -> String {
@@ -280,11 +300,11 @@ pub(crate) fn updater_channel() -> String {
 pub(crate) fn configured_updater(app: &AppHandle) -> Result<tauri_plugin_updater::Updater, String> {
     let mut builder = app.updater_builder();
 
-    if let Some(pubkey) = updater_pubkey_override(UPDATER_OVERRIDES_ALLOWED) {
+    if let Some(pubkey) = updater_pubkey_override(UPDATER_OVERRIDES_ALLOWED, process_env) {
         builder = builder.pubkey(pubkey);
     }
 
-    if let Some(endpoints) = updater_endpoints_override(UPDATER_OVERRIDES_ALLOWED)? {
+    if let Some(endpoints) = updater_endpoints_override(UPDATER_OVERRIDES_ALLOWED, process_env)? {
         builder = builder
             .endpoints(endpoints)
             .map_err(|err| format!("Invalid updater endpoints: {err}"))?;
@@ -903,42 +923,59 @@ mod tests {
 
     #[test]
     fn update_source_overrides_are_honoured_only_when_allowed() {
-        // The only test that sets these variables.
-        std::env::set_var("OBJECT0_UPDATER_PUBKEY", "test-pubkey");
-        std::env::set_var(
-            "OBJECT0_UPDATER_ENDPOINTS",
-            "https://updates.example.test/latest.json",
-        );
+        let vars = [
+            ("OBJECT0_UPDATER_PUBKEY", "test-pubkey"),
+            (
+                "OBJECT0_UPDATER_ENDPOINTS",
+                "https://updates.example.test/latest.json",
+            ),
+        ];
+        let env = lookup(&vars);
 
-        let pubkey_refused = updater_pubkey_override(false);
-        let endpoints_refused = updater_endpoints_override(false);
-        let info_refused = updater_local_info_endpoint_for(false);
-        let pubkey_allowed = updater_pubkey_override(true);
-        let endpoints_allowed = updater_endpoints_override(true);
-        let info_allowed = updater_local_info_endpoint_for(true);
-        let pubkey_as_built = updater_pubkey_override(UPDATER_OVERRIDES_ALLOWED);
-        let endpoint_as_built = updater_local_info_endpoint();
-
-        std::env::remove_var("OBJECT0_UPDATER_PUBKEY");
-        std::env::remove_var("OBJECT0_UPDATER_ENDPOINTS");
-
-        assert_eq!(pubkey_refused, None);
-        assert_eq!(endpoints_refused, Ok(None));
-        assert_eq!(info_refused, DEFAULT_UPDATER_ENDPOINT);
-        assert_eq!(pubkey_allowed.as_deref(), Some("test-pubkey"));
+        assert_eq!(updater_pubkey_override(false, &env), None);
+        assert_eq!(updater_endpoints_override(false, &env), Ok(None));
         assert_eq!(
-            endpoints_allowed,
+            updater_local_info_endpoint_for(false, &env),
+            DEFAULT_UPDATER_ENDPOINT
+        );
+        assert_eq!(
+            updater_pubkey_override(true, &env).as_deref(),
+            Some("test-pubkey")
+        );
+        assert_eq!(
+            updater_endpoints_override(true, &env),
             Ok(Some(vec![Url::parse(
                 "https://updates.example.test/latest.json"
             )
             .unwrap()]))
         );
-        assert_eq!(info_allowed, "https://updates.example.test/latest.json");
-        // As built: `cargo test` honours them, `cargo test --release` doesn't.
-        assert_eq!(pubkey_as_built.is_some(), cfg!(debug_assertions));
         assert_eq!(
-            endpoint_as_built == DEFAULT_UPDATER_ENDPOINT,
+            updater_local_info_endpoint_for(true, &env),
+            "https://updates.example.test/latest.json"
+        );
+        // As built: `cargo test` honours them, `cargo test --release` doesn't.
+        assert_eq!(
+            updater_pubkey_override(UPDATER_OVERRIDES_ALLOWED, &env).is_some(),
+            cfg!(debug_assertions)
+        );
+        assert_eq!(
+            updater_local_info_endpoint_for(UPDATER_OVERRIDES_ALLOWED, &env)
+                == DEFAULT_UPDATER_ENDPOINT,
             !cfg!(debug_assertions)
+        );
+    }
+
+    #[test]
+    fn blank_overrides_count_as_unset() {
+        let env = lookup(&[
+            ("OBJECT0_UPDATER_PUBKEY", "   "),
+            ("OBJECT0_UPDATER_ENDPOINTS", " , \n"),
+        ]);
+        assert_eq!(updater_pubkey_override(true, &env), None);
+        assert_eq!(updater_endpoints_override(true, &env), Ok(None));
+        assert_eq!(
+            updater_local_info_endpoint_for(true, &env),
+            DEFAULT_UPDATER_ENDPOINT
         );
     }
 
