@@ -59,11 +59,11 @@ export interface UploadReq {
 }
 
 // ── Download request ──
+// Saved to ~/Downloads under a name the backend derives from the key.
 export interface DownloadReq {
   profileId: string;
   bucket: string;
   key: string;
-  localPath: string;
 }
 
 // ── Download folder request ──

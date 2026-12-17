@@ -33,6 +33,98 @@ pub(crate) fn sanitize_relative_path(relative_path: &str) -> Option<PathBuf> {
     }
 }
 
+/// The file name a single-file download falls back to when the object key
+/// leaves nothing usable (an empty key, a trailing `/`, `.` or `..`).
+pub(crate) const DOWNLOAD_FALLBACK_NAME: &str = "download";
+
+/// The name a downloaded object is written under on this OS. See
+/// [`safe_download_file_name_for`].
+pub(crate) fn safe_download_file_name(key: &str) -> String {
+    safe_download_file_name_for(key, cfg!(windows))
+}
+
+/// The name a downloaded object is written under, for Windows or for any other
+/// OS. The rule, in order:
+///
+/// 1. Take the key's last non-empty segment, splitting on both `/` and `\`.
+/// 2. Replace control characters with `_`; on Windows also `< > : " | ? *`.
+/// 3. On Windows, drop trailing dots and spaces (Windows would drop them anyway).
+/// 4. An empty name, `.` or `..` becomes [`DOWNLOAD_FALLBACK_NAME`].
+/// 5. On Windows, a device name (`CON`, `PRN`, `AUX`, `NUL`, `COM0`–`COM9`,
+///    `LPT0`–`LPT9`, the superscript-digit ports, `CONIN$`, `CONOUT$`), with or
+///    without an extension and in any case, gets a leading `_`.
+///
+/// The result is always one plain path component, so joining it onto a folder
+/// never leaves that folder. Names every OS accepts come through unchanged.
+pub(crate) fn safe_download_file_name_for(key: &str, windows: bool) -> String {
+    let segment = key
+        .split(['/', '\\'])
+        .rfind(|part| !part.is_empty())
+        .unwrap_or("");
+    let replaced: String = segment
+        .chars()
+        .map(|ch| {
+            if ch.is_control() || (windows && WINDOWS_FORBIDDEN_CHARS.contains(&ch)) {
+                '_'
+            } else {
+                ch
+            }
+        })
+        .collect();
+    let trimmed = if windows {
+        replaced.trim_end_matches(['.', ' '])
+    } else {
+        replaced.as_str()
+    };
+    let name = if trimmed.is_empty() || trimmed == "." || trimmed == ".." {
+        DOWNLOAD_FALLBACK_NAME.to_string()
+    } else if windows && is_windows_device_name(trimmed) {
+        format!("_{trimmed}")
+    } else {
+        trimmed.to_string()
+    };
+    // Belt and braces: the name must parse as exactly one plain component.
+    match sanitize_relative_path(&name) {
+        Some(path) if path.components().count() == 1 => name,
+        _ => DOWNLOAD_FALLBACK_NAME.to_string(),
+    }
+}
+
+const WINDOWS_FORBIDDEN_CHARS: [char; 7] = ['<', '>', ':', '"', '|', '?', '*'];
+
+/// Whether Windows treats `name` as a device: the part before the first `.`,
+/// less trailing spaces, is a reserved device name in any case.
+fn is_windows_device_name(name: &str) -> bool {
+    let stem = name
+        .split('.')
+        .next()
+        .unwrap_or("")
+        .trim_end_matches(' ')
+        .to_ascii_uppercase();
+    if matches!(
+        stem.as_str(),
+        "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$"
+    ) {
+        return true;
+    }
+    let mut chars = stem.chars();
+    let prefix: String = chars.by_ref().take(3).collect();
+    let rest: Vec<char> = chars.collect();
+    (prefix == "COM" || prefix == "LPT")
+        && rest.len() == 1
+        && (rest[0].is_ascii_digit() || matches!(rest[0], '\u{b9}' | '\u{b2}' | '\u{b3}'))
+}
+
+/// Where a single-file download of `key` is written: always directly inside
+/// `downloads_dir`, under [`safe_download_file_name`].
+pub(crate) fn download_destination(downloads_dir: &Path, key: &str) -> PathBuf {
+    download_destination_for(downloads_dir, key, cfg!(windows))
+}
+
+pub(crate) fn download_destination_for(downloads_dir: &Path, key: &str, windows: bool) -> PathBuf {
+    downloads_dir.join(safe_download_file_name_for(key, windows))
+}
+
 pub(crate) fn normalize_slashes(path: &Path) -> String {
     path.components()
         .filter_map(|part| match part {
@@ -199,4 +291,315 @@ pub(crate) fn write_atomic(path: &Path, contents: &[u8]) -> Result<(), String> {
         let _ = fs::remove_file(&tmp); // best-effort cleanup of the orphan temp
         format!("Failed to persist {}: {err}", path.display())
     })
+}
+
+#[cfg(test)]
+mod download_name_tests {
+    use super::*;
+
+    const UNIX: bool = false;
+    const WINDOWS: bool = true;
+
+    fn both(key: &str) -> (String, String) {
+        (
+            safe_download_file_name_for(key, UNIX),
+            safe_download_file_name_for(key, WINDOWS),
+        )
+    }
+
+    /// Keys a bucket could hold that try to leave the downloads folder, name a
+    /// device, or carry characters a file system rejects.
+    const HOSTILE_KEYS: &[&str] = &[
+        "..",
+        ".",
+        "a/..",
+        "a/../",
+        "../",
+        "..\\",
+        "../../etc/passwd",
+        "..\\..\\x",
+        "a/..\\..\\x",
+        "..\\..\\Users\\me\\AppData\\Roaming\\evil.exe",
+        "C:\\Windows\\System32\\evil.dll",
+        "C:evil.txt",
+        "\\\\server\\share\\x",
+        "/",
+        "\\",
+        "",
+        "///",
+        "...",
+        ". .",
+        "CON",
+        "con.txt",
+        "NUL.tar.gz",
+        "COM1",
+        "lpt9.log",
+        "COM\u{b9}",
+        "CON ",
+        "AUX.",
+        "CONIN$",
+        "bad\nname.txt",
+        "nul\u{0}byte",
+        "\u{7f}",
+        "\u{9b}csi",
+        "a<b>c:d\"e|f?g*h",
+        "name.txt  ",
+        "name. . .",
+        "folder/",
+    ];
+
+    #[test]
+    fn normal_names_are_unchanged_on_every_os() {
+        for (key, name) in [
+            ("photos/2024/IMG_0001.jpg", "IMG_0001.jpg"),
+            ("report.final.pdf", "report.final.pdf"),
+            ("a b c.txt", "a b c.txt"),
+            (
+                "docs/\u{65e5}\u{672c}\u{8a9e}.txt",
+                "\u{65e5}\u{672c}\u{8a9e}.txt",
+            ),
+            ("archive.tar.gz", "archive.tar.gz"),
+            (".env", ".env"),
+            ("a/b/.hidden", ".hidden"),
+            ("icon.png", "icon.png"),
+            ("CONSOLE.txt", "CONSOLE.txt"),
+            ("COM10", "COM10"),
+            ("nul1", "nul1"),
+            ("dir/sub/", "sub"),
+        ] {
+            assert_eq!(
+                both(key),
+                (name.to_string(), name.to_string()),
+                "key {key:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn names_windows_accepts_are_unchanged_off_windows() {
+        for key in [
+            "2024-01-01T10:00:00.log",
+            "file.",
+            "trailing ",
+            "CON",
+            "a<b>.txt",
+            "what?.txt",
+        ] {
+            assert_eq!(safe_download_file_name_for(key, UNIX), key, "key {key:?}");
+        }
+    }
+
+    #[test]
+    fn both_separators_split_the_key() {
+        for (key, name) in [
+            ("..\\..\\x", "x"),
+            ("a\\b\\c.txt", "c.txt"),
+            ("../../etc/passwd", "passwd"),
+            ("C:\\Windows\\System32\\evil.dll", "evil.dll"),
+            ("a/..\\..\\x", "x"),
+            ("\\\\server\\share\\x", "x"),
+        ] {
+            assert_eq!(
+                both(key),
+                (name.to_string(), name.to_string()),
+                "key {key:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn dot_and_empty_names_fall_back() {
+        for key in [
+            "", "/", "///", "\\", ".", "..", "a/.", "a/..", "a/../", "..\\", "./",
+        ] {
+            assert_eq!(
+                both(key),
+                (
+                    DOWNLOAD_FALLBACK_NAME.to_string(),
+                    DOWNLOAD_FALLBACK_NAME.to_string()
+                ),
+                "key {key:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn control_characters_become_underscores() {
+        assert_eq!(both("bad\nname.txt").0, "bad_name.txt");
+        assert_eq!(both("bad\nname.txt").1, "bad_name.txt");
+        assert_eq!(both("nul\u{0}byte").0, "nul_byte");
+        assert_eq!(both("\u{7f}").0, "_");
+        assert_eq!(both("\u{9b}csi").1, "_csi");
+        assert_eq!(both("tab\there").0, "tab_here");
+    }
+
+    #[test]
+    fn windows_drops_characters_it_rejects() {
+        assert_eq!(
+            safe_download_file_name_for("a<b>c:d\"e|f?g*h", WINDOWS),
+            "a_b_c_d_e_f_g_h"
+        );
+        assert_eq!(
+            safe_download_file_name_for("C:evil.txt", WINDOWS),
+            "C_evil.txt"
+        );
+        assert_eq!(
+            safe_download_file_name_for("2024-01-01T10:00:00.log", WINDOWS),
+            "2024-01-01T10_00_00.log"
+        );
+    }
+
+    #[test]
+    fn windows_trims_trailing_dots_and_spaces() {
+        assert_eq!(
+            safe_download_file_name_for("name.txt  ", WINDOWS),
+            "name.txt"
+        );
+        assert_eq!(safe_download_file_name_for("name. . .", WINDOWS), "name");
+        assert_eq!(safe_download_file_name_for("file.", WINDOWS), "file");
+        assert_eq!(
+            safe_download_file_name_for("...", WINDOWS),
+            DOWNLOAD_FALLBACK_NAME
+        );
+        assert_eq!(
+            safe_download_file_name_for(". .", WINDOWS),
+            DOWNLOAD_FALLBACK_NAME
+        );
+    }
+
+    #[test]
+    fn windows_device_names_get_a_prefix() {
+        for (key, name) in [
+            ("CON", "_CON"),
+            ("con.txt", "_con.txt"),
+            ("NUL.tar.gz", "_NUL.tar.gz"),
+            ("prn", "_prn"),
+            ("Aux.json", "_Aux.json"),
+            ("COM1", "_COM1"),
+            ("com0.bin", "_com0.bin"),
+            ("lpt9.log", "_lpt9.log"),
+            ("COM\u{b9}", "_COM\u{b9}"),
+            ("LPT\u{b3}.txt", "_LPT\u{b3}.txt"),
+            ("CON ", "_CON"),
+            ("AUX.", "_AUX"),
+            ("CON .txt", "_CON .txt"),
+            ("CONIN$", "_CONIN$"),
+            ("conout$.log", "_conout$.log"),
+            ("dir\\NUL", "_NUL"),
+        ] {
+            assert_eq!(
+                safe_download_file_name_for(key, WINDOWS),
+                name,
+                "key {key:?}"
+            );
+        }
+        assert_eq!(safe_download_file_name_for("CON", UNIX), "CON");
+    }
+
+    #[test]
+    fn every_hostile_key_becomes_one_plain_name() {
+        const DEVICES: &[&str] = &["CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"];
+        for windows in [UNIX, WINDOWS] {
+            for key in HOSTILE_KEYS {
+                let name = safe_download_file_name_for(key, windows);
+                let context = format!("key {key:?} windows={windows} -> {name:?}");
+                assert!(!name.is_empty(), "{context}");
+                assert!(name != "." && name != "..", "{context}");
+                assert!(!name.contains(['/', '\\']), "{context}");
+                assert!(!name.chars().any(char::is_control), "{context}");
+                let parsed = sanitize_relative_path(&name).expect(&context);
+                assert_eq!(parsed.components().count(), 1, "{context}");
+                if windows {
+                    assert!(
+                        !name.contains(['<', '>', ':', '"', '|', '?', '*']),
+                        "{context}"
+                    );
+                    assert!(!name.ends_with(['.', ' ']), "{context}");
+                    let stem = name
+                        .split('.')
+                        .next()
+                        .unwrap_or("")
+                        .trim_end()
+                        .to_ascii_uppercase();
+                    assert!(!DEVICES.contains(&stem.as_str()), "{context}");
+                    let is_port = (stem.starts_with("COM") || stem.starts_with("LPT"))
+                        && stem.chars().count() == 4;
+                    assert!(!is_port, "{context}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn single_file_downloads_stay_inside_the_downloads_folder() {
+        let root =
+            std::env::temp_dir().join(format!("object0-download-name-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let downloads = root.join("Downloads");
+        fs::create_dir_all(&downloads).unwrap();
+        let real_downloads = downloads.canonicalize().unwrap();
+
+        // Windows names are a subset of what every OS accepts, so the Windows
+        // rule is exercised on disk everywhere; the Unix rule only off Windows.
+        let modes: &[bool] = if cfg!(windows) {
+            &[WINDOWS]
+        } else {
+            &[UNIX, WINDOWS]
+        };
+        let mut failures = Vec::new();
+        for &windows in modes {
+            for key in HOSTILE_KEYS {
+                let destination = download_destination_for(&downloads, key, windows);
+                if destination.parent() != Some(downloads.as_path()) {
+                    failures.push(format!("{key:?} -> {}", destination.display()));
+                    continue;
+                }
+                fs::write(&destination, b"x").unwrap();
+                let written = destination.canonicalize().unwrap();
+                if written.parent() != Some(real_downloads.as_path()) {
+                    failures.push(format!("{key:?} wrote {}", written.display()));
+                }
+            }
+        }
+        let mut beside_downloads: Vec<String> = fs::read_dir(&root)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().to_string())
+            .collect();
+        beside_downloads.sort();
+        fs::remove_dir_all(&root).unwrap();
+
+        assert!(failures.is_empty(), "escaped: {failures:#?}");
+        assert_eq!(beside_downloads, ["Downloads"]);
+    }
+
+    #[test]
+    fn the_running_os_uses_its_own_rule() {
+        assert_eq!(
+            safe_download_file_name("a/CON"),
+            safe_download_file_name_for("a/CON", cfg!(windows))
+        );
+        assert_eq!(
+            download_destination(Path::new("dl"), "x/..\\..\\y.txt"),
+            Path::new("dl").join("y.txt")
+        );
+    }
+
+    #[test]
+    fn folder_download_names_cannot_climb_out() {
+        // A folder download writes under `<chosen folder>/<last prefix segment>/`.
+        for (prefix, name) in [
+            ("photos/", "photos"),
+            ("a/b/", "b"),
+            ("", DOWNLOAD_FALLBACK_NAME),
+            ("../", DOWNLOAD_FALLBACK_NAME),
+            ("a/../", DOWNLOAD_FALLBACK_NAME),
+            ("..\\..\\x/", "x"),
+        ] {
+            assert_eq!(
+                both(prefix),
+                (name.to_string(), name.to_string()),
+                "prefix {prefix:?}"
+            );
+        }
+    }
 }

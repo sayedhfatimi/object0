@@ -691,13 +691,10 @@ pub(crate) async fn rpc_request(
         }
         RpcMethod::TransferDownload => {
             let input: DownloadInput = parse_payload(payload)?;
-            let file_name = input
-                .key
-                .split('/')
-                .filter(|part| !part.is_empty())
-                .last()
-                .unwrap_or(input.key.as_str())
-                .to_string();
+            // The written name comes from the key, made safe here: a key is
+            // bucket content and must never pick where the file lands.
+            let file_name = safe_download_file_name(&input.key);
+            let local_path = download_destination(&expand_user_path("~/Downloads"), &input.key);
             let job_id = enqueue_job(
                 &app,
                 JobType::Download,
@@ -708,7 +705,7 @@ pub(crate) async fn rpc_request(
                     profile_id: input.profile_id,
                     bucket: input.bucket,
                     key: input.key,
-                    local_path: input.local_path,
+                    local_path: local_path.to_string_lossy().to_string(),
                 },
             )?;
             Ok(json!({ "jobId": job_id }))
@@ -820,14 +817,9 @@ pub(crate) async fn rpc_request(
                 return Err("Folder is empty".to_string());
             }
 
-            let folder_name = input
-                .prefix
-                .trim_end_matches('/')
-                .split('/')
-                .filter(|part| !part.is_empty())
-                .last()
-                .unwrap_or("download")
-                .to_string();
+            // Same rule as a single file: a prefix like `../` must not climb
+            // out of the folder the user picked.
+            let folder_name = safe_download_file_name(&input.prefix);
 
             let mut job_ids = Vec::new();
             for RemoteObject { key, size, .. } in objects {
