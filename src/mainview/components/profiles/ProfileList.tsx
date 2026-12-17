@@ -54,10 +54,10 @@ export function ProfileList({
             <button
               type="button"
               title={p.name}
-              className={`flex w-full items-center gap-2 rounded-none px-3 py-1.5 text-sm transition-colors duration-150 hover:bg-accent hover:text-accent-foreground group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-2 ${
+              className={`flex w-full items-center gap-2 rounded-none px-3 py-1.5 text-sm transition-colors duration-150 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-2 ${
                 p.id === activeId
-                  ? "bg-accent text-accent-foreground"
-                  : "text-foreground"
+                  ? "bg-sidebar-accent text-sidebar-accent-foreground"
+                  : "text-sidebar-foreground"
               }`}
               onClick={() => onSelect(p)}
             >
@@ -68,12 +68,15 @@ export function ProfileList({
                 <span className="w-full truncate font-medium text-sm">
                   {p.name}
                 </span>
+                {/* Outlined, no fill: its text sits on the row (or the
+                    selected fill) and inherits the row's colour, held to AA
+                    in every theme (contrastInventory o0-* rows). */}
                 <span
-                  className={`inline-flex items-center gap-1 rounded-full px-1.5 py-px text-[9px] leading-tight ${providerBadge(p.provider)}`}
+                  className={`inline-flex items-center gap-1 rounded-full px-1.5 py-px text-[9px] leading-tight ring-1 ring-current/30 ring-inset ${
+                    p.id === activeId ? "" : "opacity-85"
+                  }`}
                 >
-                  <span
-                    className={`inline-block h-1.5 w-1.5 rounded-full ${providerDot(p.provider)}`}
-                  />
+                  <span className="inline-block h-1.5 w-1.5 rounded-full bg-current" />
                   {PROVIDER_LABELS[p.provider]}
                 </span>
               </div>
@@ -107,49 +110,27 @@ export function ProfileList({
   );
 }
 
+/**
+ * The provider's icon, in the row's own colour: the shape tells providers
+ * apart, and the colour follows the theme (and the selected fill).
+ */
 function ProviderIcon({ provider }: { provider: ProfileInfo["provider"] }) {
   switch (provider) {
     case "aws":
-      return <IconAws className="size-4 text-warning" />;
+      return <IconAws className="size-4" />;
     case "r2":
-      return <IconCloud className="size-4 text-info" />;
+      return <IconCloud className="size-4" />;
     case "spaces":
-      return <IconDigitalOcean className="size-4 text-info" />;
+      return <IconDigitalOcean className="size-4" />;
     case "minio":
-      return <IconServer className="size-4 text-destructive" />;
+      return <IconServer className="size-4" />;
     case "gcs":
-      return <IconGoogle className="size-4 text-success" />;
+      return <IconGoogle className="size-4" />;
     case "backblaze":
-      return <IconFire className="size-4 text-foreground" />;
+      return <IconFire className="size-4" />;
     case "custom":
-      return <IconGear className="size-4 text-muted-foreground" />;
+      return <IconGear className="size-4" />;
     default:
       return <IconCloud className="size-4" />;
   }
-}
-
-function providerBadge(provider: ProfileInfo["provider"]): string {
-  const map: Record<string, string> = {
-    aws: "bg-warning/10 text-warning",
-    r2: "bg-info/10 text-info",
-    spaces: "bg-info/10 text-info",
-    minio: "bg-destructive/10 text-destructive",
-    gcs: "bg-success/10 text-success",
-    backblaze: "bg-foreground/10 text-foreground/60",
-    custom: "bg-foreground/5 text-foreground/40",
-  };
-  return map[provider] ?? "bg-foreground/5 text-foreground/40";
-}
-
-function providerDot(provider: ProfileInfo["provider"]): string {
-  const map: Record<string, string> = {
-    aws: "bg-warning",
-    r2: "bg-info",
-    spaces: "bg-info",
-    minio: "bg-destructive",
-    gcs: "bg-success",
-    backblaze: "bg-foreground",
-    custom: "bg-foreground/40",
-  };
-  return map[provider] ?? "bg-foreground/40";
 }

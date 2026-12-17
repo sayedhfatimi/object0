@@ -69,7 +69,9 @@ export function SidebarFavorites({
               </SidebarMenuButton>
               <SidebarGroupAction
                 title="Unpin bucket"
-                className="group/fav-star top-1/2 right-3 -translate-y-1/2 text-warning"
+                className={`group/fav-star top-1/2 right-3 -translate-y-1/2 ${
+                  isActive ? "text-sidebar-accent-foreground" : "text-warning"
+                }`}
                 onClick={(e) => {
                   e.stopPropagation();
                   onToggleFavorite(fav.profileId, fav.bucket);
