@@ -2,6 +2,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { defaultLookupDarwinKeys } from "./feed-guard.mjs";
 
 function fail(message) {
   console.error(`Error: ${message}`);
@@ -113,6 +114,13 @@ if (typeof manifest.version !== "string" || !manifest.version.trim()) {
 
 if (!manifest.platforms || typeof manifest.platforms !== "object") {
   fail("Manifest is missing 'platforms' object");
+}
+
+const reachable = defaultLookupDarwinKeys(manifest);
+if (reachable.length > 0) {
+  fail(
+    `Manifest has macOS keys every macOS copy looks up, bare binaries included: ${reachable.join(", ")}`,
+  );
 }
 
 const platformEntry = manifest.platforms[target];
