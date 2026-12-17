@@ -81,6 +81,11 @@ Pushing a `v*` tag (`vX.Y.Z` or `vX.Y.Z-rc.N`) triggers
    Windows nsis/msi — plus standalone `--no-bundle` binaries and signed updater JSON.
 3. Publishes `object0-bin` to the AUR for non-prerelease tags (no `-` in the tag).
 
+A release runs once per tag: the Release workflow refuses a tag whose release is
+already published, so repair a published release with the "Rebuild Tauri Bundles"
+workflow (`tauri-publish.yml`), which rebuilds the installers but leaves the macOS
+update archives and their feed entries as they are.
+
 `origin` is SSH, so commits touching `.github/workflows/**` push without the HTTPS
 `workflow`-scope limitation.
 
