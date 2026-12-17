@@ -60,6 +60,7 @@ pub enum RpcMethod {
     UpdaterApply,
     UpdaterLocalInfo,
     SystemPlatform,
+    WindowSetTheme,
 }
 
 impl RpcMethod {
@@ -125,6 +126,7 @@ impl RpcMethod {
             "updater:apply" => Some(Self::UpdaterApply),
             "updater:local-info" => Some(Self::UpdaterLocalInfo),
             "system:platform" => Some(Self::SystemPlatform),
+            "window:set-theme" => Some(Self::WindowSetTheme),
             _ => None,
         }
     }
