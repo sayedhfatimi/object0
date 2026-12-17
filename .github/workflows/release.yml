@@ -70,7 +70,7 @@ jobs:
                 tag_name: tag,
                 name: tag,
                 body,
-                draft: false,
+                draft: existing.data.draft,
                 prerelease,
               });
             } catch (error) {
@@ -78,13 +78,15 @@ jobs:
                 throw error;
               }
 
+              // A draft until publish-feed has checked the feed, so nothing
+              // (latest.json included) is public before then.
               release = await github.rest.repos.createRelease({
                 owner: context.repo.owner,
                 repo: context.repo.repo,
                 tag_name: tag,
                 name: tag,
                 body,
-                draft: false,
+                draft: true,
                 prerelease,
               });
             }
@@ -100,18 +102,26 @@ jobs:
       max-parallel: 1
       matrix:
         include:
+          # The app bundle's updater archive is uploaded, but publish-feed adds
+          # it to latest.json itself, under darwin-<arch>-bundle only:
+          # tauri-action would write darwin-<arch> and darwin-<arch>-app, which
+          # v1.5.0's bare macOS binaries also look up.
           - platform: macos-latest
-            args: --target aarch64-apple-darwin --bundles dmg
+            args: --target aarch64-apple-darwin --bundles app,dmg
             asset_os: macos
             asset_arch: arm64
             asset_kind: installer
-            upload_updater: true
+            upload_updater: false
+          # The app bundle's updater archive is uploaded, but publish-feed adds
+          # it to latest.json itself, under darwin-<arch>-bundle only:
+          # tauri-action would write darwin-<arch> and darwin-<arch>-app, which
+          # v1.5.0's bare macOS binaries also look up.
           - platform: macos-latest
-            args: --target x86_64-apple-darwin --bundles dmg
+            args: --target x86_64-apple-darwin --bundles app,dmg
             asset_os: macos
             asset_arch: x64
             asset_kind: installer
-            upload_updater: true
+            upload_updater: false
           - platform: ubuntu-22.04
             args: --bundles deb,rpm
             asset_os: linux
@@ -268,10 +278,135 @@ jobs:
           assetNamePattern: "object0_[version]_${{ matrix.asset_os }}_${{ matrix.asset_arch }}_standalone[ext]"
           includeUpdaterJson: false
 
+  publish-feed:
+    needs:
+      - release
+      - publish-tauri
+      - publish-standalone-binaries
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Download the feed and the macOS app archives
+        uses: actions/github-script@v8
+        env:
+          RELEASE_ID: ${{ needs.release.outputs.release_id }}
+          RELEASE_TAG: ${{ needs.release.outputs.tag }}
+        with:
+          github-token: ${{ secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
+          script: |
+            const fs = require('fs');
+            const version = process.env.RELEASE_TAG.replace(/^v/, '');
+            const wanted = ['latest.json'];
+            for (const arch of ['arm64', 'x64']) {
+              const archive = `object0_${version}_macos_${arch}_installer.app.tar.gz`;
+              wanted.push(archive, `${archive}.sig`);
+            }
+            const assets = await github.paginate(github.rest.repos.listReleaseAssets, {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              release_id: Number(process.env.RELEASE_ID),
+              per_page: 100,
+            });
+            fs.mkdirSync('feed', { recursive: true });
+            for (const name of wanted) {
+              const asset = assets.find((a) => a.name === name);
+              if (!asset) {
+                core.setFailed(`The release has no ${name}`);
+                return;
+              }
+              const { data } = await github.rest.repos.getReleaseAsset({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                asset_id: asset.id,
+                headers: { accept: 'application/octet-stream' },
+              });
+              fs.writeFileSync(`feed/${name}`, Buffer.from(data));
+            }
+
+      - name: Add the macOS app archives under darwin-<arch>-bundle only
+        shell: bash
+        run: |
+          TAG="${{ needs.release.outputs.tag }}"
+          VERSION="${TAG#v}"
+          BASE_URL="https://github.com/${{ github.repository }}/releases/download/${TAG}"
+          for pair in "arm64 aarch64" "x64 x86_64"; do
+            read -r ASSET_ARCH FEED_ARCH <<< "$pair"
+            node ./scripts/updater/build-static-manifest.mjs --merge \
+              --version "$VERSION" \
+              --target "darwin-${FEED_ARCH}-bundle" \
+              --artifact "feed/object0_${VERSION}_macos_${ASSET_ARCH}_installer.app.tar.gz" \
+              --base-url "$BASE_URL" \
+              --output feed/latest.json
+          done
+          # Fails on any macOS key every macOS copy looks up, and on a missing key.
+          for target in darwin-aarch64-bundle darwin-x86_64-bundle linux-x86_64 linux-x86_64-appimage windows-x86_64 windows-x86_64-nsis; do
+            node ./scripts/updater/verify-static-manifest.mjs --manifest feed/latest.json --target "$target" --skip-artifact
+          done
+
+      - name: Publish the feed and the release
+        uses: actions/github-script@v8
+        env:
+          RELEASE_ID: ${{ needs.release.outputs.release_id }}
+        with:
+          github-token: ${{ secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
+          script: |
+            const fs = require('fs');
+            const release_id = Number(process.env.RELEASE_ID);
+            const assets = await github.paginate(github.rest.repos.listReleaseAssets, {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              release_id,
+              per_page: 100,
+            });
+            const old = assets.find((a) => a.name === 'latest.json');
+            if (old) {
+              await github.rest.repos.deleteReleaseAsset({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                asset_id: old.id,
+              });
+            }
+            const data = fs.readFileSync('feed/latest.json');
+            await github.rest.repos.uploadReleaseAsset({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              release_id,
+              name: 'latest.json',
+              data,
+              headers: {
+                'content-type': 'application/json',
+                'content-length': data.length,
+              },
+            });
+            await github.rest.repos.updateRelease({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              release_id,
+              draft: false,
+            });
+
+      - name: Check the published feed
+        shell: bash
+        run: |
+          TAG="${{ needs.release.outputs.tag }}"
+          FEED="https://github.com/${{ github.repository }}/releases/download/${TAG}/latest.json"
+          for target in darwin-aarch64-bundle darwin-x86_64-bundle linux-x86_64 windows-x86_64; do
+            node ./scripts/updater/verify-static-manifest.mjs --manifest "$FEED" --target "$target"
+          done
+
   publish-aur:
     needs:
       - release
       - publish-tauri
+      - publish-feed
     runs-on: ubuntu-latest
     if: ${{ !contains(needs.release.outputs.tag, '-') }}
 
