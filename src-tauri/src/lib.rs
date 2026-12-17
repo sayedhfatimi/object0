@@ -540,8 +540,6 @@ struct SyncDiffRecord {
 struct FolderSyncTaskControl {
     cancel_flag: Arc<AtomicBool>,
     pause_flag: Arc<AtomicBool>,
-    /// Set when the rule is repointed: the task's passes write no more records.
-    forget_records: Arc<AtomicBool>,
     wake_tx: Arc<Mutex<Option<oneshot::Sender<()>>>>,
     watcher: Arc<Mutex<Option<notify::RecommendedWatcher>>>,
 }
