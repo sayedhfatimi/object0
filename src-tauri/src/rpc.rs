@@ -1505,14 +1505,9 @@ pub(crate) async fn rpc_request(
         })),
         RpcMethod::SystemPlatform => Ok(json!({ "os": std::env::consts::OS })),
         RpcMethod::WindowSetTheme => {
-            let mode = payload
-                .get("mode")
-                .and_then(Value::as_str)
-                .ok_or_else(|| "window:set-theme needs a mode".to_string())?;
+            let theme = window_theme_for_mode(window_theme_mode(&payload)?)?;
             if let Some(window) = app.get_webview_window("main") {
-                window
-                    .set_theme(window_theme_for_mode(mode))
-                    .map_err(|err| err.to_string())?;
+                window.set_theme(theme).map_err(|err| err.to_string())?;
             }
             Ok(Value::Null)
         }
@@ -1520,14 +1515,25 @@ pub(crate) async fn rpc_request(
 }
 
 /// The native window theme for the webview's theme mode (FleetDeck's
-/// `set_window_theme`): "light" and "dark" pin it; anything else, "system"
-/// included, follows the OS.
-fn window_theme_for_mode(mode: &str) -> Option<tauri::Theme> {
+/// `set_window_theme`): "light" and "dark" pin it, "system" follows the OS.
+/// Any other mode is refused.
+fn window_theme_for_mode(mode: &str) -> Result<Option<tauri::Theme>, String> {
     match mode {
-        "light" => Some(tauri::Theme::Light),
-        "dark" => Some(tauri::Theme::Dark),
-        _ => None,
+        "system" => Ok(None),
+        "light" => Ok(Some(tauri::Theme::Light)),
+        "dark" => Ok(Some(tauri::Theme::Dark)),
+        other => Err(format!(
+            "window:set-theme: unknown mode {other:?} (expected system, light or dark)"
+        )),
     }
+}
+
+/// The `mode` of a `window:set-theme` payload.
+fn window_theme_mode(payload: &Value) -> Result<&str, String> {
+    payload
+        .get("mode")
+        .and_then(Value::as_str)
+        .ok_or_else(|| "window:set-theme needs a mode".to_string())
 }
 
 #[cfg(test)]
@@ -1535,16 +1541,25 @@ mod window_theme_tests {
     use super::*;
 
     #[test]
-    fn light_and_dark_pin_the_window_theme() {
-        assert_eq!(window_theme_for_mode("light"), Some(tauri::Theme::Light));
-        assert_eq!(window_theme_for_mode("dark"), Some(tauri::Theme::Dark));
+    fn system_light_and_dark_map_to_the_window_theme() {
+        assert_eq!(window_theme_for_mode("system"), Ok(None));
+        assert_eq!(window_theme_for_mode("light"), Ok(Some(tauri::Theme::Light)));
+        assert_eq!(window_theme_for_mode("dark"), Ok(Some(tauri::Theme::Dark)));
     }
 
     #[test]
-    fn system_and_anything_else_follow_the_os() {
-        assert_eq!(window_theme_for_mode("system"), None);
-        assert_eq!(window_theme_for_mode(""), None);
-        assert_eq!(window_theme_for_mode("Dark"), None);
+    fn any_other_mode_is_refused() {
+        for mode in ["", "Dark", "auto", "light "] {
+            assert!(window_theme_for_mode(mode).is_err(), "{mode:?}");
+        }
+    }
+
+    #[test]
+    fn a_payload_without_a_mode_is_refused() {
+        assert!(window_theme_mode(&json!({})).is_err());
+        assert!(window_theme_mode(&json!({ "mode": 1 })).is_err());
+        assert!(window_theme_mode(&Value::Null).is_err());
+        assert_eq!(window_theme_mode(&json!({ "mode": "dark" })), Ok("dark"));
     }
 
     #[test]
