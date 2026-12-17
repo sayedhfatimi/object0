@@ -1504,5 +1504,54 @@ pub(crate) async fn rpc_request(
             "identifier": "dev.object0.app"
         })),
         RpcMethod::SystemPlatform => Ok(json!({ "os": std::env::consts::OS })),
+        RpcMethod::WindowSetTheme => {
+            let mode = payload
+                .get("mode")
+                .and_then(Value::as_str)
+                .ok_or_else(|| "window:set-theme needs a mode".to_string())?;
+            if let Some(window) = app.get_webview_window("main") {
+                window
+                    .set_theme(window_theme_for_mode(mode))
+                    .map_err(|err| err.to_string())?;
+            }
+            Ok(Value::Null)
+        }
+    }
+}
+
+/// The native window theme for the webview's theme mode (FleetDeck's
+/// `set_window_theme`): "light" and "dark" pin it; anything else, "system"
+/// included, follows the OS.
+fn window_theme_for_mode(mode: &str) -> Option<tauri::Theme> {
+    match mode {
+        "light" => Some(tauri::Theme::Light),
+        "dark" => Some(tauri::Theme::Dark),
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+mod window_theme_tests {
+    use super::*;
+
+    #[test]
+    fn light_and_dark_pin_the_window_theme() {
+        assert_eq!(window_theme_for_mode("light"), Some(tauri::Theme::Light));
+        assert_eq!(window_theme_for_mode("dark"), Some(tauri::Theme::Dark));
+    }
+
+    #[test]
+    fn system_and_anything_else_follow_the_os() {
+        assert_eq!(window_theme_for_mode("system"), None);
+        assert_eq!(window_theme_for_mode(""), None);
+        assert_eq!(window_theme_for_mode("Dark"), None);
+    }
+
+    #[test]
+    fn the_method_name_parses() {
+        assert_eq!(
+            RpcMethod::parse("window:set-theme"),
+            Some(RpcMethod::WindowSetTheme)
+        );
     }
 }

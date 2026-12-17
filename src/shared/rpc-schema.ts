@@ -263,6 +263,13 @@ export interface RPCSchema {
     req: undefined;
     res: { os: "macos" | "windows" | "linux" };
   };
+
+  // ── Window ──
+  /** The native window theme: "system" follows the OS. */
+  "window:set-theme": {
+    req: { mode: "system" | "light" | "dark" };
+    res: null;
+  };
 }
 
 // ── Event types (Bun → Webview push) ──
