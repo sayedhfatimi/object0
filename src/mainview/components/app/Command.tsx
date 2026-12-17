@@ -1,6 +1,6 @@
 import { Check, SearchLg } from "@untitledui/icons";
 import { Command as CommandPrimitive } from "cmdk";
-import type { ComponentProps, ReactNode } from "react";
+import { type ComponentProps, type ReactNode, useId } from "react";
 import { Dialog, Heading, Modal, ModalOverlay } from "react-aria-components";
 import { cn } from "@/lib/utils";
 
@@ -41,6 +41,7 @@ export function CommandDialog({
   className?: string;
   children: ReactNode;
 }) {
+  const descriptionId = useId();
   return (
     <ModalOverlay
       isOpen={open}
@@ -66,11 +67,13 @@ export function CommandDialog({
           )
         }
       >
-        <Dialog className="outline-none" aria-describedby={undefined}>
+        <Dialog className="outline-none" aria-describedby={descriptionId}>
           <Heading slot="title" className="sr-only">
             {title}
           </Heading>
-          <p className="sr-only">{description}</p>
+          <p id={descriptionId} className="sr-only">
+            {description}
+          </p>
           {children}
         </Dialog>
       </Modal>
@@ -80,6 +83,7 @@ export function CommandDialog({
 
 export function CommandInput({
   className,
+  autoFocus = true,
   ...props
 }: ComponentProps<typeof CommandPrimitive.Input>) {
   return (
@@ -88,6 +92,7 @@ export function CommandInput({
         <SearchLg className="size-4 shrink-0 text-fg-quaternary" />
         <CommandPrimitive.Input
           data-slot="command-input"
+          autoFocus={autoFocus}
           className={cn(
             "w-full bg-transparent text-sm text-primary outline-hidden placeholder:text-placeholder disabled:cursor-not-allowed disabled:opacity-50",
             className,

@@ -1,27 +1,53 @@
 import { act, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { key, press, render } from "@/test/render";
+import {
+  ContextMenuOverlay,
+  Dropdown,
+  useContextMenu,
+} from "@/components/base/dropdown/context-menu";
+import { ConfirmDialog } from "@/components/common/ConfirmDialog";
+import { key, mouseClick, press, render } from "@/test/render";
 import { Button } from "./Button";
-import { Checkbox, Select, Switch } from "./Controls";
+import { Checkbox, Input, Select, Switch } from "./Controls";
+import { ModalDialog } from "./Overlay";
+import { Popover } from "./Popover";
 import { SidebarProvider, SidebarTrigger } from "./Sidebar";
 
+const q = (sel: string) => document.body.querySelector(sel) as HTMLElement;
+
 describe("Button", () => {
-  it("calls onClick and lets it stop the event reaching the row", async () => {
-    const onClick = vi.fn((e: { stopPropagation(): void }) =>
-      e.stopPropagation(),
-    );
-    const row = vi.fn();
-    const { container } = await render(
-      // biome-ignore lint/a11y/noStaticElementInteractions: test row
-      // biome-ignore lint/a11y/useKeyWithClickEvents: test row
-      <div onClick={row}>
-        <Button onClick={onClick}>Go</Button>
-      </div>,
-    );
-    await press(container.querySelector("button") as Element);
-    expect(onClick).toHaveBeenCalledTimes(1);
-    expect(row).not.toHaveBeenCalled();
-  });
+  for (const [name, click] of [
+    ["a virtual click", press],
+    ["a mouse click", mouseClick],
+  ] as const) {
+    it(`lets ${name} bubble to the row, as a native button did`, async () => {
+      const onClick = vi.fn();
+      const row = vi.fn();
+      const { container } = await render(
+        // biome-ignore lint/a11y/noStaticElementInteractions: test row
+        // biome-ignore lint/a11y/useKeyWithClickEvents: test row
+        <div onClick={row}>
+          <Button onClick={onClick}>Go</Button>
+        </div>,
+      );
+      await click(container.querySelector("button") as Element);
+      expect(onClick).toHaveBeenCalledTimes(1);
+      expect(row).toHaveBeenCalledTimes(1);
+    });
+
+    it(`stops ${name} at the button when onClick says so`, async () => {
+      const row = vi.fn();
+      const { container } = await render(
+        // biome-ignore lint/a11y/noStaticElementInteractions: test row
+        // biome-ignore lint/a11y/useKeyWithClickEvents: test row
+        <div onClick={row}>
+          <Button onClick={(e) => e.stopPropagation()}>Go</Button>
+        </div>,
+      );
+      await click(container.querySelector("button") as Element);
+      expect(row).not.toHaveBeenCalled();
+    });
+  }
 
   it("submits its form", async () => {
     const onSubmit = vi.fn((e: { preventDefault(): void }) =>
@@ -47,20 +73,114 @@ describe("Button", () => {
     expect(onClick).not.toHaveBeenCalled();
   });
 
-  it("shows its title as a tooltip on focus", async () => {
-    vi.useFakeTimers();
+  it("names an icon button by its title", async () => {
     const { container } = await render(
-      <Button title="Refresh Buckets" aria-label="Refresh">
+      <Button size="icon-sm" title="Refresh Buckets">
         R
       </Button>,
     );
-    const button = container.querySelector("button") as HTMLButtonElement;
-    await act(async () => {
-      button.focus();
-      vi.advanceTimersByTime(1000);
-    });
-    expect(document.body.textContent).toContain("Refresh Buckets");
-    vi.useRealTimers();
+    expect(container.querySelector("button")?.getAttribute("aria-label")).toBe(
+      "Refresh Buckets",
+    );
+  });
+
+  it("shows its title as a tooltip on focus", async () => {
+    vi.useFakeTimers();
+    try {
+      const { container } = await render(
+        <Button title="Refresh Buckets" aria-label="Refresh">
+          R
+        </Button>,
+      );
+      const button = container.querySelector("button") as HTMLButtonElement;
+      await act(async () => {
+        button.focus();
+        vi.advanceTimersByTime(1000);
+      });
+      expect(document.body.textContent).toContain("Refresh Buckets");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe("ModalDialog", () => {
+  function Harness({
+    onClose,
+    isDismissable,
+  }: {
+    onClose: () => void;
+    isDismissable?: boolean;
+  }) {
+    const [open, setOpen] = useState(true);
+    return (
+      <ModalDialog
+        open={open}
+        onClose={() => {
+          onClose();
+          setOpen(false);
+        }}
+        title="Edit"
+        description="Change the name"
+        isDismissable={isDismissable}
+      >
+        <Input aria-label="Name" />
+      </ModalDialog>
+    );
+  }
+
+  it("focuses its first field on open, not the close button", async () => {
+    await render(<Harness onClose={() => {}} />);
+    expect(document.activeElement).toBe(q('input[aria-label="Name"]'));
+  });
+
+  it("links its description", async () => {
+    await render(<Harness onClose={() => {}} />);
+    const dialog = q("[role=dialog]");
+    const id = dialog.getAttribute("aria-describedby");
+    expect(id && document.getElementById(id)?.textContent).toBe(
+      "Change the name",
+    );
+  });
+
+  it("closes once on Escape", async () => {
+    const onClose = vi.fn();
+    await render(<Harness onClose={onClose} />);
+    await key({ key: "Escape" }, document.activeElement as Element);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("closes on the close button", async () => {
+    const onClose = vi.fn();
+    await render(<Harness onClose={onClose} />);
+    await press(q('[aria-label="Close"]'));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("ConfirmDialog", () => {
+  it("is an alert dialog that focuses Cancel and confirms once", async () => {
+    const onConfirm = vi.fn();
+    const onClose = vi.fn();
+    await render(
+      <ConfirmDialog
+        open
+        title="Delete Profile"
+        message="Sure?"
+        confirmLabel="Delete"
+        destructive
+        onConfirm={onConfirm}
+        onClose={onClose}
+      />,
+    );
+    expect(q("[role=alertdialog]")).toBeTruthy();
+    expect(document.activeElement?.textContent).toBe("Cancel");
+    const confirm = [...document.body.querySelectorAll("button")].find(
+      (b) => b.textContent === "Delete",
+    ) as HTMLButtonElement;
+    await press(confirm);
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -108,20 +228,61 @@ describe("SidebarProvider", () => {
 });
 
 describe("Select", () => {
+  const options = [
+    { value: "", label: "Any" },
+    { value: "table", label: "Table" },
+    { value: "grid", label: "Grid" },
+  ];
+
   it("shows the chosen option's label", async () => {
     const { container } = await render(
-      <Select
-        value="grid"
-        aria-label="View"
-        options={[
-          { value: "table", label: "Table" },
-          { value: "grid", label: "Grid" },
-        ]}
-      />,
+      <Select value="grid" aria-label="View" options={options} />,
     );
     const trigger = container.querySelector("button") as HTMLButtonElement;
     expect(trigger.textContent).toContain("Grid");
     expect(trigger.textContent).not.toContain("Table");
+  });
+
+  it("shows a value missing from the options as itself", async () => {
+    const { container } = await render(
+      <Select value="old-bucket" aria-label="Bucket" options={options} />,
+    );
+    expect(container.querySelector("button")?.textContent).toContain(
+      "old-bucket",
+    );
+  });
+
+  it("reports the chosen value, including the empty one", async () => {
+    const onValueChange = vi.fn();
+    const { container } = await render(
+      <Select
+        value="grid"
+        aria-label="View"
+        options={options}
+        onValueChange={onValueChange}
+      />,
+    );
+    await press(container.querySelector("button") as Element);
+    const item = (text: string) =>
+      [...document.body.querySelectorAll("[role=option]")].find(
+        (o) => o.textContent === text,
+      ) as HTMLElement;
+    await press(item("Table"));
+    expect(onValueChange).toHaveBeenLastCalledWith("table");
+    await press(container.querySelector("button") as Element);
+    await press(item("Any"));
+    expect(onValueChange).toHaveBeenLastCalledWith("");
+  });
+
+  it("takes its name from a visible label", async () => {
+    const { container } = await render(
+      <>
+        <span id="lbl">Provider</span>
+        <Select value="grid" aria-labelledby="lbl" options={options} />
+      </>,
+    );
+    const trigger = container.querySelector("button") as HTMLButtonElement;
+    expect(trigger.getAttribute("aria-labelledby")).toContain("lbl");
   });
 });
 
@@ -144,5 +305,96 @@ describe("Checkbox and Switch", () => {
     await press(toggle as Element);
     expect(onCheckbox).toHaveBeenCalledWith(true);
     expect(onSwitch).toHaveBeenCalledWith(false);
+  });
+
+  it("let a click on a row's checkbox reach the row", async () => {
+    const row = vi.fn();
+    const { container } = await render(
+      // biome-ignore lint/a11y/noStaticElementInteractions: test row
+      // biome-ignore lint/a11y/useKeyWithClickEvents: test row
+      <div onClick={row}>
+        <Checkbox checked={false} onCheckedChange={() => {}} aria-label="a" />
+      </div>,
+    );
+    await mouseClick(container.querySelector("label") as Element);
+    expect(row).toHaveBeenCalled();
+  });
+});
+
+describe("Popover", () => {
+  function Harness({ onOutside }: { onOutside: () => void }) {
+    const [open, setOpen] = useState(false);
+    return (
+      <>
+        <Popover
+          open={open}
+          onOpenChange={setOpen}
+          aria-label="Jobs"
+          trigger={
+            <Button size="icon-sm" title="Toggle Jobs Panel">
+              J
+            </Button>
+          }
+        >
+          <p>Panel body</p>
+        </Popover>
+        <Button onClick={onOutside}>Elsewhere</Button>
+      </>
+    );
+  }
+
+  it("opens from its trigger and closes on Escape", async () => {
+    await render(<Harness onOutside={() => {}} />);
+    await press(q('button[aria-label="Toggle Jobs Panel"]'));
+    expect(document.body.textContent).toContain("Panel body");
+    await key({ key: "Escape" }, q("[role=dialog]"));
+    expect(document.body.textContent).not.toContain("Panel body");
+  });
+
+  it("closes on an outside click that still reaches its target", async () => {
+    const onOutside = vi.fn();
+    await render(<Harness onOutside={onOutside} />);
+    await press(q('button[aria-label="Toggle Jobs Panel"]'));
+    const elsewhere = [...document.body.querySelectorAll("button")].find(
+      (b) => b.textContent === "Elsewhere",
+    ) as HTMLButtonElement;
+    await mouseClick(elsewhere);
+    expect(document.body.textContent).not.toContain("Panel body");
+    expect(onOutside).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("ContextMenuOverlay", () => {
+  function Harness() {
+    const menu = useContextMenu<string>();
+    return (
+      <>
+        <div {...menu.getTriggerProps("row")}>Row</div>
+        <ContextMenuOverlay
+          isOpen={menu.isOpen}
+          onOpenChange={menu.setOpen}
+          point={menu.point}
+          anchorRef={menu.anchorRef}
+        >
+          <Dropdown.Item id="edit" label="Edit" />
+          <Dropdown.Item id="delete" label="Delete" />
+        </ContextMenuOverlay>
+      </>
+    );
+  }
+
+  it("opens on right-click with the first item focused", async () => {
+    const { container } = await render(<Harness />);
+    const row = container.querySelector("div") as HTMLElement;
+    await act(async () => {
+      row.dispatchEvent(
+        new MouseEvent("contextmenu", {
+          bubbles: true,
+          clientX: 10,
+          clientY: 10,
+        }),
+      );
+    });
+    expect(document.activeElement?.textContent).toContain("Edit");
   });
 });

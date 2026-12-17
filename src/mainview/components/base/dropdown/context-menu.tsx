@@ -127,6 +127,9 @@ export function ContextMenuOverlay({
       >
         <Dropdown.Menu
           aria-label={ariaLabel}
+          // object0: focus the first item on open, so arrow keys work at once
+          // (as the Base UI context menus did).
+          autoFocus="first"
           onAction={(key) => {
             onAction?.(key);
             onOpenChange(false);

@@ -77,6 +77,10 @@ export interface ButtonProps {
   "aria-haspopup"?: UuiButtonProps["aria-haspopup"];
 }
 
+function continuePropagation(e: { continuePropagation(): void }) {
+  e.continuePropagation();
+}
+
 export function Button({
   variant = "default",
   size = "default",
@@ -94,6 +98,14 @@ export function Button({
   const button = (
     <UuiButton
       {...rest}
+      aria-label={rest["aria-label"] ?? (isIcon ? title : undefined)}
+      // react-aria stops press events bubbling; a native button let them
+      // reach parent handlers (rows, cards), so keep that. onClick can still
+      // call stopPropagation.
+      onPressStart={continuePropagation}
+      onPressEnd={continuePropagation}
+      onPressUp={continuePropagation}
+      onPress={continuePropagation}
       type={type}
       color={VARIANT_TO_COLOR[variant]}
       size="sm"

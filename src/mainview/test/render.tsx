@@ -49,3 +49,21 @@ export async function key(
     );
   });
 }
+
+/** A real mouse sequence (pointer, mouse and click events), as a user's click. */
+export async function mouseClick(el: Element) {
+  const opts = {
+    bubbles: true,
+    cancelable: true,
+    button: 0,
+    pointerId: 1,
+    pointerType: "mouse",
+  };
+  await act(async () => {
+    el.dispatchEvent(new PointerEvent("pointerdown", opts));
+    el.dispatchEvent(new MouseEvent("mousedown", opts));
+    el.dispatchEvent(new PointerEvent("pointerup", opts));
+    el.dispatchEvent(new MouseEvent("mouseup", opts));
+    el.dispatchEvent(new MouseEvent("click", opts));
+  });
+}
