@@ -54,6 +54,6 @@ This page collects common problems and what to do about them. If yours isn't her
 
 ## Updates
 
-**There is no update button, only a notice.** This copy was installed from a `.deb` or `.rpm` (or the AUR), so your package manager updates it. See [Updates](updates.md#package-manager-installs).
+**There is no update button, only a notice.** This copy can't replace itself. If the notice mentions a package manager, it was installed from a `.deb` or `.rpm` (or the AUR), so update it there. Otherwise it is a bare binary, so download the new version yourself; or, on macOS, an app opened from its disk image or another disk, so move it to Applications and it updates itself. See [Updates](updates.md#copies-that-only-tell-you).
 
-**My copy never mentions updates.** Either it is up to date, or it is a standalone binary or development run on Linux or Windows, which don't check. After unlocking, the update button can take up to 30 minutes to appear; failed checks show nothing. See [Updates](updates.md#copies-that-never-check).
+**My copy never mentions updates.** Either it is up to date, or it is a development run, which doesn't check. On macOS, a copy started through a symlink never checks, and neither does a copy on any system whose location can't be resolved: start it from its real location, or download new versions from the [Releases page](https://github.com/sayedhfatimi/object0/releases) yourself. After unlocking, the update button or notice can take up to 30 minutes to appear; failed checks show nothing. See [Updates](updates.md#copies-that-never-check).

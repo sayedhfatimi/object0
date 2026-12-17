@@ -10,25 +10,42 @@ What happens next depends on how this copy was installed.
 
 | How it was installed | What object0 does |
 |---|---|
-| macOS: the `.dmg`, the standalone binary, a development run, or a build of your own | Updates itself. |
+| macOS: the app installed on your startup disk, for example in Applications | Updates itself. |
+| macOS: the app opened from its disk image or another disk under `/Volumes`, or run by macOS from a temporary read-only location (see below) | Tells you a new version exists, and to move object0 to Applications. |
+| macOS: the bare binary | Tells you a new version exists; you download it yourself. |
 | Windows installer (`.exe` or `.msi`) | Updates itself. |
 | Linux AppImage | Updates itself. |
+| Linux or Windows bare binary | Tells you a new version exists; you download it yourself. |
 | Linux `.deb` or `.rpm`, including `object0-bin` from the AUR | Tells you a new version exists; you install it as you installed this one. |
-| Linux or Windows: a standalone binary, or a development run (`bun run dev:app`) | Never checks. |
+| A development run (`bun run dev:app`), and a few copies object0 can't locate (see below) | Never checks. |
 
 ## Copies that update themselves
 
 When a new version is out, object0 downloads it in the background and checks its signature against the signing key built into the app. A download that doesn't match the key isn't installed.
 
-Once it is ready, the status bar shows **Update to v*X.Y.Z***. The status bar is on the main screen only, so if the vault was locked when the check ran, the button appears at the next check after you unlock, up to 30 minutes later. Select it to install. On Windows, the installer takes over and closes object0. On macOS and Linux, the new version replaces the app and the button stays on "Updating…"; quit and reopen object0 to start the new version.
+Once it is ready, the status bar shows **Update to v*X.Y.Z***. The status bar is on the main screen only, so if the vault was locked when the check ran, the button appears at the next check after you unlock, up to 30 minutes later. Select it to install. On Windows, the installer takes over and closes object0. On macOS and Linux, the new version replaces the app and the button stays on "Updating…"; quit and reopen object0 to start the new version. On macOS, if replacing the app needs administrator rights, macOS asks for your password.
 
 A failed check or install shows nothing; the next check tries again. Release candidates are never offered: only full releases are.
 
 Nothing is installed until you select it.
 
-## Package-manager installs
+## Copies that only tell you
 
-A copy installed from a `.deb` or `.rpm` belongs to your package manager, which would otherwise overwrite or fight a self-installed update. So these copies only check: when a new version is out, the status bar shows a notice that it is available and that this copy should be updated through the package manager (the notice names the AUR package, whatever your system). There is no install button, and object0 doesn't download the update.
+Some copies can't replace themselves, so they only check. When a new version is out, the status bar shows a notice instead of a button, and object0 doesn't download the update.
+
+### Bare binaries
+
+The bare binaries (the `standalone` downloads other than the AppImage) have no installer behind them. On Linux and Windows the notice reads: "object0 v*X.Y.Z* is available. This copy can't update itself. Download the new version from github.com/sayedhfatimi/object0/releases." On macOS it is the longer notice below; for the bare binary, ignore its advice about Applications. Download the new binary from the [Releases page](https://github.com/sayedhfatimi/object0/releases) and replace the old one.
+
+### A macOS app that can't replace itself
+
+object0 can't replace itself when it runs straight from its disk image or from another disk under `/Volumes`, or when macOS runs it from a temporary read-only location (App Translocation), which macOS does for an app downloaded from the internet and opened without being moved first.
+
+On macOS the notice reads: "object0 v*X.Y.Z* is available. This copy can't update itself. Download the new version from github.com/sayedhfatimi/object0/releases, or if you opened object0 from its disk image, move it to Applications first." Quit object0, drag it into Applications, and open it from there; it then updates itself.
+
+### Package-manager installs
+
+A copy installed from a `.deb` or `.rpm` belongs to your package manager, which would otherwise overwrite or fight a self-installed update. Its notice says a new version is available and that this copy should be updated through the package manager (it names the AUR package, whatever your system). There is no install button.
 
 Only the AUR package comes from a repository your package manager follows. The `.deb` and `.rpm` from the Releases page aren't in any repository, so you download and install each new one yourself.
 
@@ -40,9 +57,17 @@ Update the usual way for your system, for example:
 
 ## Copies that never check
 
-On Linux and Windows, a standalone binary or a development run has no installer behind it, so object0 doesn't check for updates in it at all and never contacts the update manifest. Download a new binary from the [Releases page](https://github.com/sayedhfatimi/object0/releases), or pull and rebuild, to update.
+A development run (`bun run dev:app`) doesn't check for updates and never contacts the update manifest. Pull and rebuild to update it.
 
-Installers you build yourself with `bun run build:app` behave like the matching row above.
+On macOS, a copy started through a symlink (for example a bare binary linked into `/usr/local/bin`) never checks either, and neither does a copy on any system whose own location can't be resolved, such as a Linux binary deleted or replaced while it runs. Start object0 from its real location, or download new versions from the [Releases page](https://github.com/sayedhfatimi/object0/releases) yourself.
+
+Installers and binaries you build yourself with `bun run build:app` are release builds, and behave like the matching row above.
+
+## The signing key and update address
+
+Every release build checks updates against the signing key built into the app and fetches them from the project's GitHub releases. No setting or environment variable can change that.
+
+For developers: the environment variables `OBJECT0_UPDATER_PUBKEY` and `OBJECT0_UPDATER_ENDPOINTS` replace the key and the address only in debug builds, for testing the updater. Development runs never check, so test with a debug bundle (`bun run tauri build --debug`). A release build ignores the variables and prints one warning to standard error at startup, naming the ones that are set and never their values; you see it when you start object0 from a terminal on macOS or Linux.
 
 ## Updating by hand
 
