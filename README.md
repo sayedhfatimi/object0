@@ -2,7 +2,10 @@
 
 # object0
 
-<img src="public/logo.png" alt="object0 logo" width="192" />
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="public/brand/object0.on-dark.svg" />
+  <img src="public/brand/object0.svg" alt="object0, a Valeon project" width="320" />
+</picture>
 
 **A free and open-source desktop S3 bucket manager.**
 
