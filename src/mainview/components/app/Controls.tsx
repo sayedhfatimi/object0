@@ -25,6 +25,10 @@ import { cn } from "@/lib/utils";
  * Label, Switch and Checkbox are object0's, on the same tokens.
  */
 
+function continuePropagation(e: { continuePropagation(): void }) {
+  e.continuePropagation();
+}
+
 /** The text-field surface Untitled UI's InputBase draws, on bridge tokens. */
 const FIELD =
   "w-full min-w-0 rounded-lg bg-primary text-sm text-primary shadow-xs ring-1 ring-primary ring-inset outline-none transition-shadow duration-100 ease-linear placeholder:text-placeholder focus:ring-2 focus:ring-brand disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:ring-error_subtle aria-invalid:focus:ring-error";
@@ -110,6 +114,8 @@ type SelectProps = {
   size?: "sm" | "default";
   id?: string;
   "aria-label"?: string;
+  /** The id of a visible label, e.g. a `<Label id>` beside the select. */
+  "aria-labelledby"?: string;
   onValueChange?: (value: string) => void;
 };
 
@@ -127,6 +133,7 @@ export function Select({
   size = "default",
   id,
   "aria-label": ariaLabel,
+  "aria-labelledby": ariaLabelledby,
   onValueChange,
 }: SelectProps) {
   const encodedKey = value === "" ? EMPTY_SENTINEL : value;
@@ -142,7 +149,8 @@ export function Select({
         onValueChange?.(raw === EMPTY_SENTINEL ? "" : raw);
       }}
       isDisabled={disabled}
-      aria-label={ariaLabel ?? placeholder}
+      aria-label={ariaLabel}
+      aria-labelledby={ariaLabelledby}
       className={cn("group", className)}
     >
       <AriaButton
@@ -155,14 +163,15 @@ export function Select({
         <span
           className={cn(
             "flex min-w-0 flex-1 items-center gap-2",
-            !selectedOption && "text-placeholder",
+            !selectedOption && !value && "text-placeholder",
           )}
         >
           {selectedOption?.leading}
           <span className="truncate">
+            {/* A value not (yet) in the options shows as itself, as before. */}
             {selectedOption?.triggerLabel ??
               selectedOption?.label ??
-              placeholder}
+              (value || placeholder)}
           </span>
         </span>
         <ChevronDown className="size-4 shrink-0 text-fg-quaternary transition-transform group-data-[open]:rotate-180" />
@@ -331,6 +340,12 @@ export function Checkbox({
   return (
     <AriaCheckbox
       id={id}
+      // react-aria stops the press from bubbling; the Base UI checkbox let
+      // row click and key handlers see it, so keep that.
+      onPressStart={continuePropagation}
+      onPressEnd={continuePropagation}
+      onPressUp={continuePropagation}
+      onPress={continuePropagation}
       isSelected={checked}
       isIndeterminate={indeterminate}
       onChange={onCheckedChange}

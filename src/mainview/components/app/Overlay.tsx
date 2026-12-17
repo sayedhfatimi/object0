@@ -1,5 +1,6 @@
 import { HelpCircle, XClose } from "@untitledui/icons";
-import type { ReactNode } from "react";
+import { type ReactNode, useId } from "react";
+import { FocusScope } from "react-aria";
 import { Dialog, Heading, Modal, ModalOverlay } from "react-aria-components";
 import { Tooltip, TooltipTrigger } from "@/components/base/tooltip/tooltip";
 import { cn } from "@/lib/utils";
@@ -35,51 +36,123 @@ interface OverlayProps {
 function OverlayHeader({
   title,
   description,
-  onClose,
-  showCloseButton,
+  descriptionId,
   hidden,
+  padForClose,
 }: {
   title: ReactNode;
   description?: ReactNode;
-  onClose: () => void;
-  showCloseButton: boolean;
+  descriptionId: string;
   hidden: boolean;
+  padForClose: boolean;
 }) {
   if (hidden) {
     return (
-      <Heading slot="title" className="sr-only">
-        {title}
-      </Heading>
-    );
-  }
-  return (
-    <div className="flex items-start justify-between gap-3 border-b border-border px-6 py-4">
-      <div className="min-w-0">
-        <Heading
-          slot="title"
-          className="flex items-center gap-2 text-base font-semibold text-foreground"
-        >
+      <>
+        <Heading slot="title" className="sr-only">
           {title}
         </Heading>
         {description && (
-          <div className="mt-0.5 text-xs text-muted-foreground">
+          <div id={descriptionId} className="sr-only">
             {description}
           </div>
         )}
+      </>
+    );
+  }
+  return (
+    <div
+      className={cn("border-b border-border px-6 py-4", padForClose && "pr-14")}
+    >
+      <Heading
+        slot="title"
+        className="flex items-center gap-2 text-base font-semibold text-foreground"
+      >
+        {title}
+      </Heading>
+      {description && (
+        <div
+          id={descriptionId}
+          className="mt-0.5 text-xs text-muted-foreground"
+        >
+          {description}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The dialog's inside. The close button comes last in the DOM (drawn in the
+ * top-right corner) and FocusScope autoFocus focuses the first tabbable
+ * element on open, so focus lands on the first field as it did with Base UI
+ * (react-aria alone focuses the dialog element); an `autoFocus` child wins.
+ */
+function OverlayBody({
+  title,
+  description,
+  onClose,
+  showCloseButton,
+  hideHeader,
+  bodyClassName,
+  children,
+  footer,
+}: Pick<
+  OverlayProps,
+  "title" | "description" | "onClose" | "bodyClassName" | "children" | "footer"
+> & { showCloseButton: boolean; hideHeader: boolean }) {
+  const descriptionId = useId();
+  return (
+    <FocusScope autoFocus>
+      <OverlayHeader
+        title={title}
+        description={description}
+        descriptionId={descriptionId}
+        hidden={hideHeader}
+        padForClose={showCloseButton}
+      />
+      <div
+        className={cn(
+          "min-h-0 flex-1 overflow-y-auto px-6 py-5",
+          bodyClassName,
+        )}
+      >
+        {children}
       </div>
+      {footer && (
+        <div className="flex items-center justify-end gap-2 border-t border-border bg-sidebar/80 px-6 py-4">
+          {footer}
+        </div>
+      )}
       {showCloseButton && (
         <Button
           variant="ghost"
           size="icon"
           onClick={onClose}
           aria-label="Close"
-          className="-mr-2 shrink-0"
+          className="absolute top-3 right-3"
         >
           <XClose className="size-4" />
         </Button>
       )}
-    </div>
+      <DescribedBy id={description ? descriptionId : undefined} />
+    </FocusScope>
   );
+}
+
+/** Points the enclosing dialog's aria-describedby at its description. */
+function DescribedBy({ id }: { id?: string }) {
+  return id ? (
+    <span
+      hidden
+      ref={(el) => {
+        el?.closest("[role=dialog],[role=alertdialog]")?.setAttribute(
+          "aria-describedby",
+          id,
+        );
+      }}
+    />
+  ) : null;
 }
 
 /**
@@ -128,27 +201,21 @@ export function SlideOver({
           )
         }
       >
-        <Dialog role={role} className="flex h-full flex-col outline-none">
-          <OverlayHeader
+        <Dialog
+          role={role}
+          className="relative flex h-full flex-col outline-none"
+        >
+          <OverlayBody
             title={title}
             description={description}
             onClose={onClose}
             showCloseButton={showCloseButton}
-            hidden={hideHeader}
-          />
-          <div
-            className={cn(
-              "min-h-0 flex-1 overflow-y-auto px-6 py-5",
-              bodyClassName,
-            )}
+            hideHeader={hideHeader}
+            bodyClassName={bodyClassName}
+            footer={footer}
           >
             {children}
-          </div>
-          {footer && (
-            <div className="flex items-center justify-end gap-2 border-t border-border bg-sidebar/80 px-6 py-4">
-              {footer}
-            </div>
-          )}
+          </OverlayBody>
         </Dialog>
       </Modal>
     </ModalOverlay>
@@ -200,27 +267,21 @@ export function ModalDialog({
           )
         }
       >
-        <Dialog role={role} className="flex min-h-0 flex-col outline-none">
-          <OverlayHeader
+        <Dialog
+          role={role}
+          className="relative flex min-h-0 flex-col outline-none"
+        >
+          <OverlayBody
             title={title}
             description={description}
             onClose={onClose}
             showCloseButton={showCloseButton}
-            hidden={hideHeader}
-          />
-          <div
-            className={cn(
-              "min-h-0 flex-1 overflow-y-auto px-6 py-5",
-              bodyClassName,
-            )}
+            hideHeader={hideHeader}
+            bodyClassName={bodyClassName}
+            footer={footer}
           >
             {children}
-          </div>
-          {footer && (
-            <div className="flex items-center justify-end gap-2 border-t border-border bg-sidebar/80 px-6 py-4">
-              {footer}
-            </div>
-          )}
+          </OverlayBody>
         </Dialog>
       </Modal>
     </ModalOverlay>

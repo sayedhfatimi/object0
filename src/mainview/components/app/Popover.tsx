@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useRef } from "react";
+import { useInteractOutside } from "react-aria";
 import {
   Popover as AriaPopover,
   type PopoverProps as AriaPopoverProps,
@@ -12,6 +13,10 @@ import { cn } from "@/lib/utils";
  * UI React has none outside its menus), styled as Untitled UI's dropdown
  * surface. `trigger` must be a react-aria pressable, e.g. components/app
  * Button.
+ *
+ * Non-modal, as the Base UI popover it replaces: the rest of the app stays
+ * interactive, and a click outside closes the popover and still reaches
+ * what was clicked. Escape closes it too.
  */
 export function Popover({
   open,
@@ -21,7 +26,7 @@ export function Popover({
   placement = "bottom end",
   offset = 8,
   className,
-  "aria-label": ariaLabel,
+  "aria-label": ariaLabel = "Popover",
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -32,10 +37,27 @@ export function Popover({
   className?: string;
   "aria-label"?: string;
 }) {
+  const popoverRef = useRef<HTMLElement>(null);
+  const triggerRef = useRef<HTMLSpanElement>(null);
+
+  useInteractOutside({
+    ref: popoverRef,
+    isDisabled: !open,
+    onInteractOutside: (e) => {
+      // The trigger toggles on its own press; don't close it here first.
+      if (triggerRef.current?.contains(e.target as Node)) return;
+      onOpenChange(false);
+    },
+  });
+
   return (
     <DialogTrigger isOpen={open} onOpenChange={onOpenChange}>
-      {trigger}
+      <span ref={triggerRef} className="contents">
+        {trigger}
+      </span>
       <AriaPopover
+        ref={popoverRef}
+        isNonModal
         placement={placement}
         offset={offset}
         className={({ isEntering, isExiting }) =>

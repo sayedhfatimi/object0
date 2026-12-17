@@ -73,6 +73,8 @@ export function ResizeBorders() {
         // biome-ignore lint/a11y/noStaticElementInteractions: invisible window resize grip, not content
         <div
           key={grip.direction}
+          // Keep resizing usable while a react-aria modal makes the app inert.
+          data-react-aria-top-layer
           className={grip.className}
           onMouseDown={(e) => {
             // Only the primary button should start a resize.
