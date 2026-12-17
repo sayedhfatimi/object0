@@ -8,7 +8,7 @@ object0 is a free, open-source desktop app for S3-compatible object storage. It 
 
 - [Get started](getting-started.md): install object0 on your system, create the vault, unlock it, and add a first profile.
 - [Providers](providers.md): the seven provider types, the endpoint and region each needs, and what the default bucket does.
-- [Security model](security.md): what the vault encrypts and how, the OS keychain, the recovery key, and what never leaves the app's native side.
+- [Security model](security.md): what the vault encrypts and how, the OS keychain, the recovery key, and what the app's interface can and can't see.
 
 ## Use the app
 

@@ -13,7 +13,7 @@ Object sync compares the folder you are in with a destination you choose, shows 
 3. Pick the destination profile (any provider), bucket and, optionally, a destination prefix in it.
 4. Pick a behaviour (below). **Additive** is selected by default.
 5. **Preview Changes** shows how many files would be added, updated and deleted. You must preview before you can run.
-6. **Run Sync** compares the two sides again, with the choices as they are now, and queues everything it finds as [jobs](jobs.md): one copy job per file, and one job for all the deletions. You can't leave individual files out.
+6. **Run Sync** compares the two sides again, with the choices as they are now, and queues everything it finds as [jobs](jobs.md): one copy job per file, and one job for all the deletions, sent as a single request (see [Behaviours](#behaviours)). You can't leave individual files out.
 
 The preview reflects the choices you had when you made it, and stays on screen after you change the destination prefix, close the dialog, or move to another folder. Preview again after changing anything, so what you see is what will run.
 
@@ -32,6 +32,8 @@ The labels in the dialog don't match what the behaviours do in this version. Tod
 | Mirror | yes | yes | yes |
 
 Mirror deletes files from the destination that aren't in the source. With an empty source folder, that is everything under the destination prefix, or the whole bucket when no prefix is set. Those deletions can't be undone unless the destination bucket has versioning turned on.
+
+All of Mirror's deletions go to the provider in a single request. Amazon S3, and most providers, reject a request with more than 1,000 keys, so with more than 1,000 files to delete the deletion job fails and nothing is deleted. And when it deletes more than one file, object0 doesn't read the provider's answer for each one, so a file the provider refused to delete is still reported as deleted.
 
 ## Live folder sync
 

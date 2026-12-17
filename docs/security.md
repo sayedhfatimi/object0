@@ -2,7 +2,7 @@
 
 This page explains where object0 keeps your storage keys, how they are encrypted, what the OS keychain and the recovery key add, and what the app's interface can and can't see.
 
-object0 has no server and sends no telemetry. Your keys go from the vault on your computer to your storage provider, and nowhere else.
+object0 has no server and sends no telemetry. Your keys stay on your computer: object0 uses them to sign requests to your storage provider. Only the access key ID, which names the key but can't be used without the secret, goes out with each request and share link.
 
 ## The vault
 
@@ -37,6 +37,17 @@ To remove it, use **Forget Stored Passphrase** in [Settings](settings.md), or un
 ## The recovery key
 
 Creating a vault also creates a recovery key: 24 characters in six groups of four, drawn from capital letters and digits without the easily confused `I`, `O`, `0` and `1`. The vault keeps a second encrypted copy of its contents under a key derived from the recovery key, so either one opens it.
+
+That second copy is only kept up to date while object0 holds the recovery key: in the session where the key was created, which is when you set up the vault or set a new passphrase after a recovery. Once you lock or quit, later changes update only the copy your passphrase opens, and the recovery copy keeps the profiles as they were at the end of that session.
+
+So the recovery copy can be old:
+
+- Recovering opens the profiles as they were then. Profiles added or edited since are missing or out of date, and profiles deleted since come back.
+- The new passphrase you set after recovering saves that older list, replacing the current one. Add or correct the missing profiles again with your provider keys.
+- Keys you deleted or replaced since then stay in `vault.enc`, encrypted under the recovery key. A recovery doesn't remove them: it puts them back in your profile list. Anyone with the file and the recovery key can read them, so revoke old keys at your provider rather than relying on deleting them in object0.
+- Only the profiles are rolled back. Favourites, live sync rules and job history live outside the vault and stay as they are, so a sync rule for a profile that is now missing stops working, and one for a profile whose keys went back uses the old keys.
+
+Nothing is saved between entering the recovery key and setting the new passphrase: if you quit then, the vault is as it was, apart from the stored passphrase, which recovery removes straight away.
 
 To use it, choose **Forgot passphrase?** on the unlock screen, then enter the recovery key, dashes included. object0 opens the vault, removes any stored passphrase, and asks you to set a new passphrase straight away (with **Remember in OS keychain** on by default). Setting it also creates a **new** recovery key, shown once; the old one stops working.
 

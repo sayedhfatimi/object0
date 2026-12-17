@@ -16,6 +16,8 @@ This page collects common problems and what to do about them. If yours isn't her
 
 **I forgot my passphrase.** Use **Forgot passphrase?** on the unlock screen and enter your recovery key; you then set a new passphrase and get a new recovery key. See [Security model](security.md#the-recovery-key).
 
+**Warning:** recovery brings back your profiles as they were at the end of the session in which the recovery key was made (when you set up the vault, or set a new passphrase after your last recovery), not as they are now. Profiles you added or changed since then are lost and ones you deleted come back, and setting the new passphrase saves that older list. Have your provider keys ready to add the missing profiles again.
+
 **I lost both the passphrase and the recovery key.** The vault can't be decrypted. Use the **Reset** tab on the recovery screen to delete it and start again; your buckets aren't affected, and you add your profiles again. See [Security model](security.md#starting-over).
 
 ## Connecting
