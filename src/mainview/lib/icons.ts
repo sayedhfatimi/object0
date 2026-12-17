@@ -80,6 +80,7 @@ export {
   Package as IconBucket,
   PackageCheck as IconBoxOpen,
   Palette as IconCss3Alt,
+  Palette as IconPalette,
   PauseCircle as IconPause,
   Pencil01 as IconPen,
   PlayCircle as IconPlay,

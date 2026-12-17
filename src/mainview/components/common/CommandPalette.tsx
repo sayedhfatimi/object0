@@ -8,7 +8,9 @@ import {
   CommandItem,
   CommandList,
   CommandShortcut,
-} from "@/components/ui/command";
+} from "@/components/app/Command";
+import { getColorTheme, onlyVariantNote } from "@/lib/colorThemes";
+import { colorThemeCommands, modeCommands } from "@/lib/commandPalette";
 import {
   IconArrowRightArrowLeft,
   IconArrowsRotate,
@@ -25,7 +27,9 @@ import {
   IconGrip,
   IconLock,
   IconMagnifyingGlass,
+  IconMonitor,
   IconMoon,
+  IconPalette,
   IconRotate,
   IconShareNodes,
   IconSidebar,
@@ -41,7 +45,6 @@ import {
   useBucketStore,
   useObjectStore,
   useProfileStore,
-  useResolvedTheme,
   useThemeStore,
   useUIStore,
   useVaultStore,
@@ -53,6 +56,11 @@ interface PaletteCommand {
   Icon: IconComponent;
   section: string;
   shortcut?: string;
+  /** Shown at the right and searched ("Current"). */
+  hint?: string;
+  /** Shown in place of the hint and not searched (why it's disabled). */
+  note?: string;
+  disabled?: boolean;
   action: () => void;
 }
 
@@ -70,8 +78,10 @@ export function CommandPalette() {
   const setFolderSyncPanelOpen = useUIStore((s) => s.setFolderSyncPanelOpen);
   const folderSyncPanelOpen = useUIStore((s) => s.folderSyncPanelOpen);
   const setViewMode = useUIStore((s) => s.setViewMode);
-  const toggleTheme = useThemeStore((s) => s.toggle);
-  const theme = useResolvedTheme();
+  const themeMode = useThemeStore((s) => s.theme);
+  const setThemeMode = useThemeStore((s) => s.setTheme);
+  const colorTheme = useThemeStore((s) => s.colorTheme);
+  const setColorTheme = useThemeStore((s) => s.setColorTheme);
   const lock = useVaultStore((s) => s.lock);
   const activeProfile = useProfileStore((s) => s.activeProfile);
   const activeProfileId = useProfileStore((s) => s.activeProfileId);
@@ -90,14 +100,6 @@ export function CommandPalette() {
         section: "View",
         shortcut: "Ctrl+B",
         action: toggleSidebar,
-      },
-      {
-        id: "toggle-theme",
-        label: `Switch to ${theme === "dark" ? "Light" : "Dark"} Theme`,
-        Icon: theme === "dark" ? IconSun : IconMoon,
-        section: "View",
-        shortcut: "Ctrl+\\",
-        action: toggleTheme,
       },
       {
         id: "toggle-jobs",
@@ -159,6 +161,37 @@ export function CommandPalette() {
         action: openSyncChooser,
       },
     ];
+
+    // FleetDeck's theme commands: the three modes (disabled, with a note,
+    // under a single-variant colour theme) and every colour theme.
+    const note = onlyVariantNote(getColorTheme(colorTheme));
+    const MODE_ICONS = {
+      system: IconMonitor,
+      light: IconSun,
+      dark: IconMoon,
+    } as const;
+    for (const cmd of modeCommands(note)) {
+      baseCommands.push({
+        id: cmd.id,
+        label: cmd.label,
+        Icon: MODE_ICONS[cmd.mode],
+        section: "Theme",
+        hint: cmd.mode === themeMode ? "Current" : undefined,
+        note: cmd.note,
+        disabled: cmd.disabled,
+        action: () => setThemeMode(cmd.mode),
+      });
+    }
+    for (const cmd of colorThemeCommands(colorTheme)) {
+      baseCommands.push({
+        id: cmd.id,
+        label: cmd.label,
+        Icon: IconPalette,
+        section: "Theme",
+        hint: cmd.hint,
+        action: () => setColorTheme(cmd.themeId),
+      });
+    }
 
     if (!activeProfileId || !bucket) {
       return baseCommands;
@@ -260,9 +293,11 @@ export function CommandPalette() {
 
     return [...baseCommands, ...objectCommands];
   }, [
+    themeMode,
+    setThemeMode,
+    colorTheme,
+    setColorTheme,
     toggleSidebar,
-    toggleTheme,
-    theme,
     jobPanelOpen,
     setJobPanelOpen,
     shareHistoryOpen,
@@ -320,11 +355,17 @@ export function CommandPalette() {
               {cmds.map((cmd) => (
                 <CommandItem
                   key={cmd.id}
-                  value={`${cmd.section} ${cmd.label}`}
+                  value={`${cmd.section} ${cmd.label}${cmd.hint ? ` ${cmd.hint}` : ""}`}
+                  disabled={cmd.disabled}
                   onSelect={() => execute(cmd)}
                 >
                   <cmd.Icon className="size-4" />
                   <span className="flex-1">{cmd.label}</span>
+                  {(cmd.note ?? cmd.hint) && (
+                    <span className="text-xs text-muted-foreground">
+                      {cmd.note ?? cmd.hint}
+                    </span>
+                  )}
                   {cmd.shortcut && (
                     <CommandShortcut>{cmd.shortcut}</CommandShortcut>
                   )}
