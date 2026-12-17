@@ -9,7 +9,11 @@ import {
   CommandList,
   CommandShortcut,
 } from "@/components/app/Command";
-import { getColorTheme, onlyVariantNote } from "@/lib/colorThemes";
+import {
+  cycleThemeItem,
+  getColorTheme,
+  onlyVariantNote,
+} from "@/lib/colorThemes";
 import { colorThemeCommands, modeCommands } from "@/lib/commandPalette";
 import {
   IconArrowRightArrowLeft,
@@ -82,6 +86,7 @@ export function CommandPalette() {
   const setThemeMode = useThemeStore((s) => s.setTheme);
   const colorTheme = useThemeStore((s) => s.colorTheme);
   const setColorTheme = useThemeStore((s) => s.setColorTheme);
+  const cycleTheme = useThemeStore((s) => s.toggle);
   const lock = useVaultStore((s) => s.lock);
   const activeProfile = useProfileStore((s) => s.activeProfile);
   const activeProfileId = useProfileStore((s) => s.activeProfileId);
@@ -165,6 +170,19 @@ export function CommandPalette() {
     // FleetDeck's theme commands: the three modes (disabled, with a note,
     // under a single-variant colour theme) and every colour theme.
     const note = onlyVariantNote(getColorTheme(colorTheme));
+    // Ctrl+\ in the palette: System → Light → Dark, FleetDeck's cycle.
+    const cycle = cycleThemeItem(themeMode, getColorTheme(colorTheme));
+    baseCommands.push({
+      id: "theme-cycle",
+      label: "Cycle Theme Mode",
+      Icon: IconMonitor,
+      section: "Theme",
+      shortcut: "Ctrl+\\",
+      hint: cycle.disabled ? undefined : cycle.addon,
+      note: cycle.disabled ? (note ?? undefined) : undefined,
+      disabled: cycle.disabled,
+      action: cycleTheme,
+    });
     const MODE_ICONS = {
       system: IconMonitor,
       light: IconSun,
@@ -297,6 +315,7 @@ export function CommandPalette() {
     setThemeMode,
     colorTheme,
     setColorTheme,
+    cycleTheme,
     toggleSidebar,
     jobPanelOpen,
     setJobPanelOpen,
