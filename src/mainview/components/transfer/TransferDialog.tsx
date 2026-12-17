@@ -1,23 +1,8 @@
 import type { TransferMode } from "@shared/s3.types";
-import { useCallback, useState } from "react";
-import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { useCallback, useId, useState } from "react";
+import { Button } from "@/components/app/Button";
+import { Input, Label, Select } from "@/components/app/Controls";
+import { ModalDialog } from "@/components/app/Overlay";
 import {
   IconArrowRightArrowLeft,
   IconCopy,
@@ -52,6 +37,10 @@ export function TransferDialog() {
   const [destBuckets, setDestBuckets] = useState<string[]>([]);
   const [loadingBuckets, setLoadingBuckets] = useState(false);
   const [transferring, setTransferring] = useState(false);
+  const modeLabelId = useId();
+  const profileLabelId = useId();
+  const bucketLabelId = useId();
+  const prefixLabelId = useId();
 
   // Reset mode when target changes
   const effectiveMode = target?.defaultMode ?? mode;
@@ -134,149 +123,19 @@ export function TransferDialog() {
   const summary = summaryParts.join(" and ") || "0 items";
 
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && handleClose()}>
-      <DialogContent showCloseButton={false} className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>{`${effectiveMode === "move" ? "Move" : "Copy"} to Bucket`}</DialogTitle>
-          <DialogDescription>
-            {effectiveMode === "move"
-              ? "Move the selected items to another bucket, deleting the originals after a successful transfer."
-              : "Copy the selected items to another bucket, keeping the originals."}
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="space-y-4">
-          {/* Source summary */}
-          <div className="rounded bg-muted p-2 text-xs">
-            <span className="font-semibold">Source:</span> {currentBucket}
-            {currentPrefix ? `/${currentPrefix}` : ""} — {summary}
-            {keys.length <= 5 && (
-              <ul className="mt-1 ml-2 list-inside list-disc text-foreground/60">
-                {keys.map((k) => (
-                  <li key={k} className="truncate">
-                    {k.endsWith("/") ? (
-                      <IconFolder className="mr-1 inline size-[10px]" />
-                    ) : (
-                      <IconFile className="mr-1 inline size-[10px]" />
-                    )}
-                    {k}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-
-          {/* Transfer mode */}
-          <div className="space-y-1.5">
-            <Label className="text-xs">Mode</Label>
-            <Select
-              value={effectiveMode}
-              onValueChange={(v) => {
-                if (v != null) setMode(v as TransferMode);
-              }}
-            >
-              <SelectTrigger size="sm" className="w-full">
-                <SelectValue>
-                  {(value) => {
-                    const labels: Record<string, string> = {
-                      copy: "Copy — keep original files",
-                      move: "Move — delete originals after transfer",
-                    };
-                    return labels[value as string] ?? (value as string);
-                  }}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="copy">Copy — keep original files</SelectItem>
-                <SelectItem value="move">
-                  Move — delete originals after transfer
-                </SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
-          {/* Destination profile */}
-          <div className="space-y-1.5">
-            <Label className="text-xs">Destination Profile</Label>
-            <Select
-              value={destProfileId}
-              onValueChange={(v) => {
-                if (v != null) handleDestProfileChange(v);
-              }}
-            >
-              <SelectTrigger size="sm" className="w-full">
-                <SelectValue placeholder="Select profile...">
-                  {(value) =>
-                    profiles.find((p) => p.id === value)?.name ??
-                    (value as string)
-                  }
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                {profiles.map((p) => (
-                  <SelectItem key={p.id} value={p.id}>
-                    {p.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          {/* Destination bucket */}
-          <div className="space-y-1.5">
-            <Label className="text-xs">Destination Bucket</Label>
-            <Select
-              value={destBucket}
-              onValueChange={(v) => {
-                if (v != null) setDestBucket(v);
-              }}
-              disabled={!destProfileId || loadingBuckets}
-            >
-              <SelectTrigger size="sm" className="w-full">
-                <SelectValue
-                  placeholder={
-                    loadingBuckets ? "Loading..." : "Select bucket..."
-                  }
-                >
-                  {(value) => value as string}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                {destBuckets.map((b) => (
-                  <SelectItem key={b} value={b}>
-                    {b}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          {/* Destination prefix */}
-          <div className="space-y-1.5">
-            <Label className="text-xs">Destination Path (optional)</Label>
-            <Input
-              className="h-7 text-xs"
-              placeholder="e.g. backups/2026/"
-              value={destPrefix}
-              onChange={(e) => setDestPrefix(e.target.value)}
-            />
-            <p className="mt-1 text-[10px] text-foreground/50">
-              Files will be placed under this prefix in the destination bucket.
-            </p>
-          </div>
-
-          {/* Move warning */}
-          {effectiveMode === "move" && (
-            <div className="rounded border border-warning/30 bg-warning/10 p-2 text-warning text-xs">
-              <IconTriangleExclamation className="mr-1 inline size-3.5" />
-              Move will delete the original files from{" "}
-              <span className="font-semibold">{currentBucket}</span> after
-              successful transfer.
-            </div>
-          )}
-        </div>
-
-        <DialogFooter>
+    <ModalDialog
+      open={open}
+      onClose={handleClose}
+      showCloseButton={false}
+      widthClass="max-w-lg"
+      title={`${effectiveMode === "move" ? "Move" : "Copy"} to Bucket`}
+      description={
+        effectiveMode === "move"
+          ? "Move the selected items to another bucket, deleting the originals after a successful transfer."
+          : "Copy the selected items to another bucket, keeping the originals."
+      }
+      footer={
+        <>
           <Button variant="outline" size="sm" onClick={handleClose}>
             Cancel
           </Button>
@@ -299,8 +158,111 @@ export function TransferDialog() {
               </>
             )}
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        {/* Source summary */}
+        <div className="rounded bg-muted p-2 text-xs">
+          <span className="font-semibold">Source:</span> {currentBucket}
+          {currentPrefix ? `/${currentPrefix}` : ""} — {summary}
+          {keys.length <= 5 && (
+            <ul className="mt-1 ml-2 list-inside list-disc text-foreground/60">
+              {keys.map((k) => (
+                <li key={k} className="truncate">
+                  {k.endsWith("/") ? (
+                    <IconFolder className="mr-1 inline size-[10px]" />
+                  ) : (
+                    <IconFile className="mr-1 inline size-[10px]" />
+                  )}
+                  {k}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        {/* Transfer mode */}
+        <div className="space-y-1.5">
+          <Label id={modeLabelId} className="text-xs">
+            Mode
+          </Label>
+          <Select
+            aria-labelledby={modeLabelId}
+            value={effectiveMode}
+            onValueChange={(v) => setMode(v as TransferMode)}
+            size="sm"
+            className="w-full"
+            options={[
+              { value: "copy", label: "Copy — keep original files" },
+              {
+                value: "move",
+                label: "Move — delete originals after transfer",
+              },
+            ]}
+          />
+        </div>
+
+        {/* Destination profile */}
+        <div className="space-y-1.5">
+          <Label id={profileLabelId} className="text-xs">
+            Destination Profile
+          </Label>
+          <Select
+            aria-labelledby={profileLabelId}
+            value={destProfileId}
+            onValueChange={handleDestProfileChange}
+            size="sm"
+            className="w-full"
+            placeholder="Select profile..."
+            options={profiles.map((p) => ({ value: p.id, label: p.name }))}
+          />
+        </div>
+
+        {/* Destination bucket */}
+        <div className="space-y-1.5">
+          <Label id={bucketLabelId} className="text-xs">
+            Destination Bucket
+          </Label>
+          <Select
+            aria-labelledby={bucketLabelId}
+            value={destBucket}
+            onValueChange={setDestBucket}
+            disabled={!destProfileId || loadingBuckets}
+            size="sm"
+            className="w-full"
+            placeholder={loadingBuckets ? "Loading..." : "Select bucket..."}
+            options={destBuckets.map((b) => ({ value: b, label: b }))}
+          />
+        </div>
+
+        {/* Destination prefix */}
+        <div className="space-y-1.5">
+          <Label id={prefixLabelId} className="text-xs">
+            Destination Path (optional)
+          </Label>
+          <Input
+            aria-labelledby={prefixLabelId}
+            className="h-7 text-xs"
+            placeholder="e.g. backups/2026/"
+            value={destPrefix}
+            onChange={(e) => setDestPrefix(e.target.value)}
+          />
+          <p className="mt-1 text-[10px] text-foreground/50">
+            Files will be placed under this prefix in the destination bucket.
+          </p>
+        </div>
+
+        {/* Move warning */}
+        {effectiveMode === "move" && (
+          <div className="rounded border border-warning/30 bg-warning/10 p-2 text-warning text-xs">
+            <IconTriangleExclamation className="mr-1 inline size-3.5" />
+            Move will delete the original files from{" "}
+            <span className="font-semibold">{currentBucket}</span> after
+            successful transfer.
+          </div>
+        )}
+      </div>
+    </ModalDialog>
   );
 }

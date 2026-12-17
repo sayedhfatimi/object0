@@ -1,6 +1,6 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useEffect, useRef } from "react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/app/Button";
 import { formatBytes, formatSpeed } from "@/lib/formatters";
 import {
   IconArrowsRotate,
@@ -99,6 +99,7 @@ export function JobPanel() {
               className="text-foreground/40 hover:text-foreground/70"
               onClick={clearCompleted}
               title="Clear completed"
+              aria-label="Clear completed"
             >
               <IconBroom className="size-[10px]" />
             </Button>
@@ -110,6 +111,7 @@ export function JobPanel() {
             className="text-foreground/40 hover:text-foreground/70"
             onClick={refreshJobs}
             title="Refresh"
+            aria-label="Refresh"
           >
             <IconArrowsRotate className="size-[10px]" />
           </Button>
