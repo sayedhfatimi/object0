@@ -1,14 +1,8 @@
 import type { SyncEntryPreference } from "@shared/ui.types";
 import { useEffect, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Button } from "@/components/app/Button";
+import { Checkbox } from "@/components/app/Controls";
+import { ModalDialog } from "@/components/app/Overlay";
 import { IconFolderOpen, IconRotate } from "@/lib/icons";
 import { useUIStore } from "@/stores";
 
@@ -58,70 +52,68 @@ export function SyncTypeChooserDialog() {
   };
 
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && closeSyncChooser()}>
-      <DialogContent showCloseButton={false}>
-        <DialogHeader>
-          <DialogTitle>Which Sync Do You Need?</DialogTitle>
-        </DialogHeader>
+    <ModalDialog
+      open={open}
+      onClose={closeSyncChooser}
+      title="Which Sync Do You Need?"
+      showCloseButton={false}
+      widthClass="max-w-sm"
+      footer={
+        <Button variant="outline" size="sm" onClick={closeSyncChooser}>
+          Cancel
+        </Button>
+      }
+    >
+      <div className="space-y-3">
+        <p className="text-foreground/60 text-xs">
+          Choose your sync type. You can keep asking every time, or remember
+          this as the default for the Sync button.
+        </p>
 
-        <div className="space-y-3">
-          <p className="text-foreground/60 text-xs">
-            Choose your sync type. You can keep asking every time, or remember
-            this as the default for the Sync button.
-          </p>
-
-          {(["object-sync", "live-folder-sync"] as const).map((preference) => {
-            const option = optionCopy(preference);
-            return (
-              <button
-                key={preference}
-                type="button"
-                className="w-full rounded-lg border border-border bg-background p-3 text-left transition-colors hover:border-fg-brand-primary/40 hover:bg-brand-solid/5"
-                onClick={() => handleChoose(preference)}
-              >
-                <div className="flex items-start gap-3">
-                  <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-muted text-fg-brand-primary">
-                    {preference === "object-sync" ? (
-                      <IconRotate className="size-4" />
-                    ) : (
-                      <IconFolderOpen className="size-4" />
-                    )}
+        {(["object-sync", "live-folder-sync"] as const).map((preference) => {
+          const option = optionCopy(preference);
+          return (
+            <button
+              key={preference}
+              type="button"
+              className="w-full rounded-lg border border-border bg-background p-3 text-left transition-colors hover:border-fg-brand-primary/40 hover:bg-brand-solid/5"
+              onClick={() => handleChoose(preference)}
+            >
+              <div className="flex items-start gap-3">
+                <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-muted text-fg-brand-primary">
+                  {preference === "object-sync" ? (
+                    <IconRotate className="size-4" />
+                  ) : (
+                    <IconFolderOpen className="size-4" />
+                  )}
+                </div>
+                <div className="min-w-0">
+                  <div className="font-medium text-sm">{option.title}</div>
+                  <div className="mt-0.5 text-foreground/65 text-xs">
+                    {option.description}
                   </div>
-                  <div className="min-w-0">
-                    <div className="font-medium text-sm">{option.title}</div>
-                    <div className="mt-0.5 text-foreground/65 text-xs">
-                      {option.description}
-                    </div>
-                    <div className="mt-0.5 text-[10px] text-foreground/45">
-                      {option.note}
-                    </div>
+                  <div className="mt-0.5 text-[10px] text-foreground/45">
+                    {option.note}
                   </div>
                 </div>
-              </button>
-            );
-          })}
+              </div>
+            </button>
+          );
+        })}
 
-          <div className="flex items-center gap-2 border-border border-t pt-2">
-            <Checkbox
-              checked={rememberChoice}
-              onCheckedChange={(v) => setRememberChoice(!!v)}
-              id="remember-choice"
-            />
-            <label
-              htmlFor="remember-choice"
-              className="cursor-pointer text-foreground/75 text-xs"
-            >
-              Remember this choice for future Sync clicks
-            </label>
-          </div>
+        <div className="flex items-center gap-2 border-border border-t pt-2">
+          <Checkbox
+            checked={rememberChoice}
+            onCheckedChange={(v) => setRememberChoice(!!v)}
+            id="remember-choice"
+            label={
+              <span className="text-foreground/75 text-xs">
+                Remember this choice for future Sync clicks
+              </span>
+            }
+          />
         </div>
-
-        <DialogFooter>
-          <Button variant="outline" size="sm" onClick={closeSyncChooser}>
-            Cancel
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      </div>
+    </ModalDialog>
   );
 }

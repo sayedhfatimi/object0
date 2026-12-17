@@ -1,23 +1,8 @@
 import type { SyncDiff, SyncMode } from "@shared/s3.types";
-import { useCallback, useState } from "react";
-import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { useCallback, useId, useState } from "react";
+import { Button } from "@/components/app/Button";
+import { Input, Label, Select } from "@/components/app/Controls";
+import { ModalDialog } from "@/components/app/Overlay";
 import { IconSpinner, IconTriangleExclamation } from "@/lib/icons";
 import { rpcCall } from "@/lib/rpc-client";
 import {
@@ -47,6 +32,7 @@ export function SyncDialog() {
   const [diff, setDiff] = useState<SyncDiff | null>(null);
   const [previewing, setPreviewing] = useState(false);
   const [syncing, setSyncing] = useState(false);
+  const labelId = useId();
 
   const handleOpenLiveFolderSync = () => {
     setOpen(false);
@@ -120,178 +106,15 @@ export function SyncDialog() {
   };
 
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && setOpen(false)}>
-      <DialogContent showCloseButton={false} className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>Object Sync (One-time)</DialogTitle>
-          <DialogDescription>
-            Copy one bucket/prefix to another profile or bucket. Runs once, then
-            stops.
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="space-y-4">
-          <div className="space-y-2 rounded border border-info/30 bg-info/10 p-2.5 text-xs">
-            <p className="text-foreground/70">
-              Need a continuous local folder sync that keeps watching for
-              changes instead?
-            </p>
-            <Button
-              variant="outline"
-              size="xs"
-              className="w-full"
-              onClick={handleOpenLiveFolderSync}
-            >
-              Open Live Folder Sync
-            </Button>
-          </div>
-
-          {/* Source info */}
-          <div className="rounded bg-muted p-2 text-xs">
-            <span className="font-semibold">Source Bucket/Prefix:</span>{" "}
-            {currentBucket}
-            {currentPrefix ? `/${currentPrefix}` : ""}
-          </div>
-
-          {/* Destination profile */}
-          <div className="space-y-1.5">
-            <Label className="text-xs">Destination Profile</Label>
-            <Select
-              value={destProfileId}
-              onValueChange={(v) => {
-                if (v != null) handleDestProfileChange(v);
-              }}
-            >
-              <SelectTrigger size="sm" className="w-full">
-                <SelectValue placeholder="Select profile...">
-                  {(value) =>
-                    profiles.find((p) => p.id === value)?.name ??
-                    (value as string)
-                  }
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                {profiles.map((p) => (
-                  <SelectItem key={p.id} value={p.id}>
-                    {p.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          {/* Destination bucket */}
-          <div className="space-y-1.5">
-            <Label className="text-xs">Destination Bucket</Label>
-            <Select
-              value={destBucket}
-              onValueChange={(v) => {
-                if (v == null) return;
-                setDestBucket(v);
-                setDiff(null);
-              }}
-              disabled={!destProfileId || loadingBuckets}
-            >
-              <SelectTrigger size="sm" className="w-full">
-                <SelectValue placeholder="Select bucket...">
-                  {(value) => value as string}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                {destBuckets.map((b) => (
-                  <SelectItem key={b} value={b}>
-                    {b}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          {/* Destination prefix */}
-          <div className="space-y-1.5">
-            <Label className="text-xs">Destination Prefix (optional)</Label>
-            <Input
-              className="h-7 text-xs w-full"
-              placeholder="e.g. backups/"
-              value={destPrefix}
-              onChange={(e) => setDestPrefix(e.target.value)}
-            />
-          </div>
-
-          {/* Mode */}
-          <div className="space-y-1.5">
-            <Label className="text-xs">Sync Behavior</Label>
-            <Select
-              value={mode}
-              onValueChange={(v) => {
-                if (v == null) return;
-                setMode(v as SyncMode);
-                setDiff(null);
-              }}
-            >
-              <SelectTrigger size="sm" className="w-full">
-                <SelectValue>
-                  {(value) => {
-                    const labels: Record<string, string> = {
-                      additive: "Additive — only add missing files",
-                      overwrite: "Overwrite — add missing + update changed",
-                      mirror:
-                        "Mirror — exact copy (deletes extra files in dest)",
-                    };
-                    return labels[value as string] ?? (value as string);
-                  }}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="additive">
-                  Additive — only add missing files
-                </SelectItem>
-                <SelectItem value="overwrite">
-                  Overwrite — add missing + update changed
-                </SelectItem>
-                <SelectItem value="mirror">
-                  Mirror — exact copy (deletes extra files in dest)
-                </SelectItem>
-              </SelectContent>
-            </Select>
-            <p className="mt-1 text-[10px] text-foreground/50">
-              Preview first, then run once. It will not keep syncing in the
-              background.
-            </p>
-          </div>
-
-          {mode === "mirror" && (
-            <div className="rounded border border-warning/30 bg-warning/10 p-2 text-warning text-xs">
-              <IconTriangleExclamation className="mr-1 inline size-3.5" />
-              Mirror mode deletes destination files that are not in the source.
-            </div>
-          )}
-
-          {/* Diff preview */}
-          {diff && (
-            <div className="space-y-1 rounded bg-muted p-3 text-xs">
-              <div className="mb-1 font-semibold">Preview:</div>
-              <div className="text-success">
-                + {diff.toAdd.length} file(s) to add
-              </div>
-              <div className="text-warning">
-                ~ {diff.toUpdate.length} file(s) to update
-              </div>
-              <div className="text-destructive">
-                - {diff.toDelete.length} file(s) to delete
-              </div>
-              {diff.toAdd.length === 0 &&
-                diff.toUpdate.length === 0 &&
-                diff.toDelete.length === 0 && (
-                  <div className="text-foreground/50">
-                    Already in sync — nothing to do
-                  </div>
-                )}
-            </div>
-          )}
-        </div>
-
-        <DialogFooter>
+    <ModalDialog
+      open={open}
+      onClose={() => setOpen(false)}
+      title="Object Sync (One-time)"
+      description="Copy one bucket/prefix to another profile or bucket. Runs once, then stops."
+      showCloseButton={false}
+      widthClass="max-w-lg"
+      footer={
+        <>
           <Button variant="outline" size="sm" onClick={() => setOpen(false)}>
             Cancel
           </Button>
@@ -314,8 +137,144 @@ export function SyncDialog() {
               "Run Sync"
             )}
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        <div className="space-y-2 rounded border border-info/30 bg-info/10 p-2.5 text-xs">
+          <p className="text-foreground/70">
+            Need a continuous local folder sync that keeps watching for changes
+            instead?
+          </p>
+          <Button
+            variant="outline"
+            size="xs"
+            className="w-full"
+            onClick={handleOpenLiveFolderSync}
+          >
+            Open Live Folder Sync
+          </Button>
+        </div>
+
+        {/* Source info */}
+        <div className="rounded bg-muted p-2 text-xs">
+          <span className="font-semibold">Source Bucket/Prefix:</span>{" "}
+          {currentBucket}
+          {currentPrefix ? `/${currentPrefix}` : ""}
+        </div>
+
+        {/* Destination profile */}
+        <div className="space-y-1.5">
+          <Label id={`${labelId}-profile`} className="text-xs">
+            Destination Profile
+          </Label>
+          <Select
+            value={destProfileId}
+            onValueChange={handleDestProfileChange}
+            size="sm"
+            className="w-full"
+            placeholder="Select profile..."
+            aria-labelledby={`${labelId}-profile`}
+            options={profiles.map((p) => ({ value: p.id, label: p.name }))}
+          />
+        </div>
+
+        {/* Destination bucket */}
+        <div className="space-y-1.5">
+          <Label id={`${labelId}-bucket`} className="text-xs">
+            Destination Bucket
+          </Label>
+          <Select
+            value={destBucket}
+            onValueChange={(v) => {
+              setDestBucket(v);
+              setDiff(null);
+            }}
+            disabled={!destProfileId || loadingBuckets}
+            size="sm"
+            className="w-full"
+            placeholder="Select bucket..."
+            aria-labelledby={`${labelId}-bucket`}
+            options={destBuckets.map((b) => ({ value: b, label: b }))}
+          />
+        </div>
+
+        {/* Destination prefix */}
+        <div className="space-y-1.5">
+          <Label className="text-xs">Destination Prefix (optional)</Label>
+          <Input
+            className="h-7 text-xs w-full"
+            placeholder="e.g. backups/"
+            value={destPrefix}
+            onChange={(e) => setDestPrefix(e.target.value)}
+          />
+        </div>
+
+        {/* Mode */}
+        <div className="space-y-1.5">
+          <Label id={`${labelId}-mode`} className="text-xs">
+            Sync Behavior
+          </Label>
+          <Select
+            value={mode}
+            onValueChange={(v) => {
+              setMode(v as SyncMode);
+              setDiff(null);
+            }}
+            size="sm"
+            className="w-full"
+            aria-labelledby={`${labelId}-mode`}
+            options={[
+              {
+                value: "additive",
+                label: "Additive — only add missing files",
+              },
+              {
+                value: "overwrite",
+                label: "Overwrite — add missing + update changed",
+              },
+              {
+                value: "mirror",
+                label: "Mirror — exact copy (deletes extra files in dest)",
+              },
+            ]}
+          />
+          <p className="mt-1 text-[10px] text-foreground/50">
+            Preview first, then run once. It will not keep syncing in the
+            background.
+          </p>
+        </div>
+
+        {mode === "mirror" && (
+          <div className="rounded border border-warning/30 bg-warning/10 p-2 text-warning text-xs">
+            <IconTriangleExclamation className="mr-1 inline size-3.5" />
+            Mirror mode deletes destination files that are not in the source.
+          </div>
+        )}
+
+        {/* Diff preview */}
+        {diff && (
+          <div className="space-y-1 rounded bg-muted p-3 text-xs">
+            <div className="mb-1 font-semibold">Preview:</div>
+            <div className="text-success">
+              + {diff.toAdd.length} file(s) to add
+            </div>
+            <div className="text-warning">
+              ~ {diff.toUpdate.length} file(s) to update
+            </div>
+            <div className="text-destructive">
+              - {diff.toDelete.length} file(s) to delete
+            </div>
+            {diff.toAdd.length === 0 &&
+              diff.toUpdate.length === 0 &&
+              diff.toDelete.length === 0 && (
+                <div className="text-foreground/50">
+                  Already in sync — nothing to do
+                </div>
+              )}
+          </div>
+        )}
+      </div>
+    </ModalDialog>
   );
 }

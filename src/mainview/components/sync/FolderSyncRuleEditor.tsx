@@ -4,18 +4,9 @@ import type {
   FolderSyncRuleInput,
   SyncDirection,
 } from "@shared/folder-sync.types";
-import { useCallback, useEffect, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
+import { useCallback, useEffect, useId, useState } from "react";
+import { Button } from "@/components/app/Button";
+import { Input, Label, Select, Textarea } from "@/components/app/Controls";
 import { IconFolderOpen, IconSpinner } from "@/lib/icons";
 import { rpcCall } from "@/lib/rpc-client";
 import { useFolderSyncStore, useVaultStore } from "@/stores";
@@ -65,6 +56,7 @@ export function FolderSyncRuleEditor({
   const [buckets, setBuckets] = useState<string[]>([]);
   const [loadingBuckets, setLoadingBuckets] = useState(false);
   const [saving, setSaving] = useState(false);
+  const labelId = useId();
 
   const loadBuckets = useCallback(async (pid: string) => {
     setLoadingBuckets(true);
@@ -136,57 +128,38 @@ export function FolderSyncRuleEditor({
 
       {/* Profile */}
       <div className="space-y-1.5">
-        <Label className="text-xs">Profile</Label>
+        <Label id={`${labelId}-profile`} className="text-xs">
+          Profile
+        </Label>
         <Select
           value={profileId}
           onValueChange={(v) => {
-            if (v == null) return;
             setProfileId(v);
             setBucket("");
           }}
-        >
-          <SelectTrigger size="sm" className="w-full">
-            <SelectValue placeholder="Select profile...">
-              {(value) =>
-                profiles.find((p) => p.id === value)?.name ?? (value as string)
-              }
-            </SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            {profiles.map((p) => (
-              <SelectItem key={p.id} value={p.id}>
-                {p.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+          size="sm"
+          className="w-full"
+          placeholder="Select profile..."
+          aria-labelledby={`${labelId}-profile`}
+          options={profiles.map((p) => ({ value: p.id, label: p.name }))}
+        />
       </div>
 
       {/* Bucket */}
       <div className="space-y-1.5">
-        <Label className="text-xs">Bucket</Label>
+        <Label id={`${labelId}-bucket`} className="text-xs">
+          Bucket
+        </Label>
         <Select
           value={bucket}
-          onValueChange={(v) => {
-            if (v != null) setBucket(v);
-          }}
+          onValueChange={setBucket}
           disabled={!profileId || loadingBuckets}
-        >
-          <SelectTrigger size="sm" className="w-full">
-            <SelectValue
-              placeholder={loadingBuckets ? "Loading..." : "Select bucket..."}
-            >
-              {(value) => value as string}
-            </SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            {buckets.map((b) => (
-              <SelectItem key={b} value={b}>
-                {b}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+          size="sm"
+          className="w-full"
+          placeholder={loadingBuckets ? "Loading..." : "Select bucket..."}
+          aria-labelledby={`${labelId}-bucket`}
+          options={buckets.map((b) => ({ value: b, label: b }))}
+        />
       </div>
 
       {/* Bucket prefix */}
@@ -219,107 +192,72 @@ export function FolderSyncRuleEditor({
 
       {/* Direction */}
       <div className="space-y-1.5">
-        <Label className="text-xs">Sync Direction (continuous rule)</Label>
+        <Label id={`${labelId}-direction`} className="text-xs">
+          Sync Direction (continuous rule)
+        </Label>
         <Select
           value={direction}
-          onValueChange={(v) => {
-            if (v != null) setDirection(v as SyncDirection);
-          }}
-        >
-          <SelectTrigger size="sm" className="w-full">
-            <SelectValue>
-              {(value) => {
-                const labels: Record<string, string> = {
-                  bidirectional: "Bidirectional — sync both ways",
-                  "local-to-remote": "Upload only — local → remote",
-                  "remote-to-local": "Download only — remote → local",
-                };
-                return labels[value as string] ?? (value as string);
-              }}
-            </SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="bidirectional">
-              Bidirectional — sync both ways
-            </SelectItem>
-            <SelectItem value="local-to-remote">
-              Upload only — local → remote
-            </SelectItem>
-            <SelectItem value="remote-to-local">
-              Download only — remote → local
-            </SelectItem>
-          </SelectContent>
-        </Select>
+          onValueChange={(v) => setDirection(v as SyncDirection)}
+          size="sm"
+          className="w-full"
+          aria-labelledby={`${labelId}-direction`}
+          options={[
+            {
+              value: "bidirectional",
+              label: "Bidirectional — sync both ways",
+            },
+            {
+              value: "local-to-remote",
+              label: "Upload only — local → remote",
+            },
+            {
+              value: "remote-to-local",
+              label: "Download only — remote → local",
+            },
+          ]}
+        />
       </div>
 
       {/* Conflict resolution */}
       <div className="space-y-1.5">
-        <Label className="text-xs">Conflict Resolution</Label>
+        <Label id={`${labelId}-conflict`} className="text-xs">
+          Conflict Resolution
+        </Label>
         <Select
           value={conflictResolution}
-          onValueChange={(v) => {
-            if (v != null) setConflictResolution(v as ConflictResolution);
-          }}
-        >
-          <SelectTrigger size="sm" className="w-full">
-            <SelectValue>
-              {(value) => {
-                const labels: Record<string, string> = {
-                  "newer-wins": "Newer wins (compare timestamps)",
-                  "local-wins": "Local always wins",
-                  "remote-wins": "Remote always wins",
-                  "keep-both": "Keep both (mark as conflict)",
-                };
-                return labels[value as string] ?? (value as string);
-              }}
-            </SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="newer-wins">
-              Newer wins (compare timestamps)
-            </SelectItem>
-            <SelectItem value="local-wins">Local always wins</SelectItem>
-            <SelectItem value="remote-wins">Remote always wins</SelectItem>
-            <SelectItem value="keep-both">
-              Keep both (mark as conflict)
-            </SelectItem>
-          </SelectContent>
-        </Select>
+          onValueChange={(v) => setConflictResolution(v as ConflictResolution)}
+          size="sm"
+          className="w-full"
+          aria-labelledby={`${labelId}-conflict`}
+          options={[
+            { value: "newer-wins", label: "Newer wins (compare timestamps)" },
+            { value: "local-wins", label: "Local always wins" },
+            { value: "remote-wins", label: "Remote always wins" },
+            { value: "keep-both", label: "Keep both (mark as conflict)" },
+          ]}
+        />
       </div>
 
       {/* Poll interval */}
       <div className="space-y-1.5">
-        <Label className="text-xs">Poll Interval (for remote changes)</Label>
+        <Label id={`${labelId}-poll`} className="text-xs">
+          Poll Interval (for remote changes)
+        </Label>
         <Select
           value={String(pollIntervalMs)}
-          onValueChange={(v) => {
-            if (v != null) setPollIntervalMs(Number(v));
-          }}
-        >
-          <SelectTrigger size="sm" className="w-full">
-            <SelectValue>
-              {(value) => {
-                const labels: Record<string, string> = {
-                  "15000": "15 seconds",
-                  "30000": "30 seconds",
-                  "60000": "1 minute",
-                  "300000": "5 minutes",
-                  "600000": "10 minutes",
-                  "1800000": "30 minutes",
-                };
-                return labels[value as string] ?? (value as string);
-              }}
-            </SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="15000">15 seconds</SelectItem>
-            <SelectItem value="30000">30 seconds</SelectItem>
-            <SelectItem value="60000">1 minute</SelectItem>
-            <SelectItem value="300000">5 minutes</SelectItem>
-            <SelectItem value="600000">10 minutes</SelectItem>
-            <SelectItem value="1800000">30 minutes</SelectItem>
-          </SelectContent>
-        </Select>
+          onValueChange={(v) => setPollIntervalMs(Number(v))}
+          size="sm"
+          className="w-full"
+          aria-labelledby={`${labelId}-poll`}
+          options={[
+            { value: "15000", label: "15 seconds" },
+            { value: "30000", label: "30 seconds" },
+            { value: "60000", label: "1 minute" },
+            { value: "300000", label: "5 minutes" },
+            { value: "600000", label: "10 minutes" },
+            { value: "1800000", label: "30 minutes" },
+          ]}
+        />
       </div>
 
       {/* Exclude patterns */}
