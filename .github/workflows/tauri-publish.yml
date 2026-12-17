@@ -107,21 +107,30 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Sync app version from release tag
-        run: node ./scripts/release/sync-version.mjs --version "${{ inputs.tag }}"
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: node ./scripts/release/sync-version.mjs --version "$RELEASE_TAG"
 
       - name: Resolve release id
         id: release_meta
         uses: actions/github-script@v8
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
         with:
           github-token: ${{ secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
           script: |
-            const tag = '${{ inputs.tag }}';
+            const tag = process.env.RELEASE_TAG;
             const { data } = await github.rest.repos.getReleaseByTag({
               owner: context.repo.owner,
               repo: context.repo.repo,
               tag,
             });
             core.setOutput('release_id', String(data.id));
+
+      - name: Note that the macOS update archives are left as they are
+        if: matrix.asset_os == 'macos'
+        run: |
+          echo "macOS (${{ matrix.asset_arch }}): rebuilt the dmg only. The update archive (.app.tar.gz) and its darwin-<arch>-bundle feed entry are left as they were." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Build and upload bundles
         uses: tauri-apps/tauri-action@v0.6.1
@@ -198,15 +207,19 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Sync app version from release tag
-        run: node ./scripts/release/sync-version.mjs --version "${{ inputs.tag }}"
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: node ./scripts/release/sync-version.mjs --version "$RELEASE_TAG"
 
       - name: Resolve release id
         id: release_meta
         uses: actions/github-script@v8
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
         with:
           github-token: ${{ secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
           script: |
-            const tag = '${{ inputs.tag }}';
+            const tag = process.env.RELEASE_TAG;
             const { data } = await github.rest.repos.getReleaseByTag({
               owner: context.repo.owner,
               repo: context.repo.repo,
@@ -243,6 +256,8 @@ jobs:
 
       - name: Download the release's feed
         uses: actions/github-script@v8
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
         with:
           github-token: ${{ secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
           script: |
@@ -250,7 +265,7 @@ jobs:
             const { data: release } = await github.rest.repos.getReleaseByTag({
               owner: context.repo.owner,
               repo: context.repo.repo,
-              tag: '${{ inputs.tag }}',
+              tag: process.env.RELEASE_TAG,
             });
             const asset = release.assets.find((a) => a.name === 'latest.json');
             if (!asset) {
@@ -265,5 +280,17 @@ jobs:
             });
             fs.writeFileSync('latest.json', Buffer.from(data));
 
-      - name: Fail on any macOS key every macOS copy looks up
-        run: node ./scripts/updater/verify-static-manifest.mjs --manifest latest.json --target linux-x86_64 --skip-artifact
+      - name: Check the feed's keys
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          # Each check also fails on any macOS key every macOS copy looks up.
+          targets="linux-x86_64 linux-x86_64-appimage windows-x86_64 windows-x86_64-nsis"
+          case "$RELEASE_TAG" in
+            v0.*|v1.*) ;; # published no macOS updates
+            *) targets="darwin-aarch64-bundle darwin-x86_64-bundle $targets" ;;
+          esac
+          for target in $targets; do
+            node ./scripts/updater/verify-static-manifest.mjs --manifest latest.json --target "$target" --skip-artifact
+          done
