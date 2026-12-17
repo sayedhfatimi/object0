@@ -8,7 +8,7 @@ This page collects common problems and what to do about them. If yours isn't her
 
 **Windows SmartScreen warns about an unrecognised app.** Choose **More info → Run anyway**.
 
-**The AppImage won't start.** Make it executable first: `chmod +x object0_*.AppImage`.
+**The AppImage won't start.** Make it executable first: `chmod +x object0_*.AppImage`. Some newer distributions also need FUSE 2 installed (often the `libfuse2` package) to run AppImages.
 
 ## The vault
 
@@ -20,7 +20,7 @@ This page collects common problems and what to do about them. If yours isn't her
 
 ## Connecting
 
-**Test Connection fails.** Check the access key and secret, the region, and (for R2, Spaces, MinIO, Backblaze and Custom) the endpoint, including `https://` or `http://`. Replace any placeholder left in the endpoint, such as `<account-id>`. For Backblaze, the region must match the bucket's. The message under the form is the provider's own error.
+**Test Connection fails.** Check the access key and secret, the region, and (for R2, Spaces, MinIO, Backblaze and Custom) the endpoint, including `https://` or `http://`. Replace any placeholder left in the endpoint, such as `<account-id>`. For Backblaze, the region must match the bucket's. The message under the form is the error object0 got back; it is sometimes generic, such as a dispatch failure, which usually means the endpoint can't be reached.
 
 **I can't see my buckets.** Check the right profile is selected in the sidebar, then refresh its bucket list. If the key isn't allowed to list buckets (common with R2 tokens scoped to one bucket), set the profile's **Default Bucket**: object0 then shows that bucket instead. See [Providers](providers.md#the-default-bucket).
 
@@ -44,9 +44,9 @@ This page collects common problems and what to do about them. If yours isn't her
 
 **Object sync didn't do what its behaviour's name says.** In this version the behaviour labels don't match what they do; the preview is accurate. See [Sync](sync.md#behaviours).
 
-**Live sync keeps reporting the same conflict.** With **Keep both**, nothing is copied for a file changed on both sides, and the conflict is reported on every pass until the two sides match. Make them match yourself, or change the rule's conflict resolution. See [Sync](sync.md#conflict-resolution).
+**Live sync keeps reporting the same conflict.** With **Keep both**, nothing is copied for a file changed on both sides, and the conflict is reported on every pass. Making the two copies identical doesn't end it; change the rule's conflict resolution to settle the file. See [Sync](sync.md#conflict-resolution).
 
-**Live sync stopped.** Rules run only while the vault is unlocked: locking the vault, or quitting from the tray, stops them. Unlock to start them again.
+**Live sync stopped.** Rules run only while the vault is unlocked: locking the vault, or quitting from the tray, stops them; unlock to start them again. **Pause All Syncing** in the tray pauses them until **Resume All Syncing**. A rule paused from its own card stays off until you enable it again.
 
 **object0 is still running after I closed the window.** A live folder sync rule is running, so object0 stays in the tray to keep syncing. Use **Quit** in the tray menu to exit. See [Tray and window](tray-and-window.md#closing-the-window).
 
@@ -54,4 +54,4 @@ This page collects common problems and what to do about them. If yours isn't her
 
 **There is no update button, only a notice.** This copy was installed from a `.deb` or `.rpm` (or the AUR), so your package manager updates it. See [Updates](updates.md#package-manager-installs).
 
-**My copy never mentions updates.** Standalone Linux and Windows binaries and builds from source don't check. See [Updates](updates.md#copies-that-never-check).
+**My copy never mentions updates.** Either it is up to date, or it is a standalone Linux or Windows binary or a development run, which don't check. After unlocking, the update button can take up to 30 minutes to appear; failed checks show nothing. See [Updates](updates.md). See [Updates](updates.md#copies-that-never-check).

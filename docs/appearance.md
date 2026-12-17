@@ -29,6 +29,5 @@ A colour theme sets the palette. **Valeon**, object0's own palette, is the defau
 | Catppuccin | yes | yes |
 | Everforest | yes | yes |
 
-A theme with both variants follows your light or dark choice. Nord and One Dark Pro have only a dark variant, so they are always dark, whatever you choose; your light or dark choice is kept and applies again when you pick another theme.
+A theme with both variants follows your light or dark choice. Nord and One Dark Pro have only a dark variant, so they are always dark. The light and dark controls still change your saved choice while one of them is selected; it applies when you pick another theme.
 
-Every theme's text meets the WCAG AA contrast level against its backgrounds.

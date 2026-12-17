@@ -16,17 +16,19 @@ Every profile, keys included, is stored in one encrypted file, `vault.enc`, in o
 
 The vault is encrypted with AES-256-GCM. The key is derived from your passphrase with PBKDF2-HMAC-SHA512 over 600,000 iterations and a random 32-byte salt, and each save uses a fresh random 12-byte nonce. A wrong passphrase fails to decrypt; there is no other check.
 
-The same folder holds files that aren't secret and aren't encrypted: `favorites.json` (your pinned buckets), `folder-sync-rules.json` and the `folder-sync/` folder (live sync rules and what each has synced), and `job-history.json` (finished transfers). Your settings and open tabs are kept in the app's own web storage.
+The same folder holds files that hold no keys and aren't encrypted, though they name your folders, buckets and files: `favorites.json` (your pinned buckets), `folder-sync-rules.json` and the `folder-sync/` folder (live sync rules and what each has synced), and `job-history.json` (finished transfers). Your settings and open tabs are kept in the app's own web storage, and so is the share history when **Persist Share History** is on: up to 50 share links, unencrypted, each of which downloads its file until it expires (see [Sharing](sharing.md#share-history)).
 
 ## What the interface sees
 
-object0's window is a web view; the work happens in its native Rust side. The vault is decrypted in the native side's memory only. The window receives each profile's name, provider, endpoint, region and default bucket, never its access key or secret. Requests to your provider, signed share links and transfers are all made by the native side.
+object0's window is a web view; the work happens in its native Rust side. The vault is decrypted in the native side's memory only. When the window lists profiles, it receives each one's name, provider, endpoint, region and default bucket, never its keys. Requests to your provider, signed share links and transfers are all made by the native side.
 
-Locking the vault clears the decrypted profiles and the key from memory and stops every live folder sync rule.
+The window does handle keys you type: while you add or edit a profile or test a connection, the keys pass from the form to the native side. And every share link contains the access key ID (not the secret) that signed it, as all S3 presigned links do.
+
+Locking the vault drops the decrypted profiles and the vault key from the native side's state and stops every live folder sync rule. Transfers already running finish with the credentials they started with. object0 doesn't lock by itself after a period of inactivity.
 
 ## The OS keychain
 
-**Remember in OS keychain** stores your passphrase in the system's credential store: the macOS Keychain, the Windows Credential Manager, or a Secret Service provider such as GNOME Keyring or KWallet on Linux. It is saved under the service `com.object0.vault`.
+**Remember in OS keychain** stores your passphrase in the system's credential store: the macOS Keychain, the Windows Credential Manager, or a Secret Service provider such as GNOME Keyring or KWallet on Linux. It is saved under the service `com.object0.vault`. On Linux, object0 also keeps a copy in the kernel's keyring for the session, alongside the Secret Service entry.
 
 With a passphrase stored, object0 unlocks the vault at launch without asking. Anyone who can use your logged-in account can then open object0 unlocked, so leave it off on a shared account.
 
@@ -36,7 +38,7 @@ To remove it, use **Forget Stored Passphrase** in [Settings](settings.md), or un
 
 Creating a vault also creates a recovery key: 24 characters in six groups of four, drawn from capital letters and digits without the easily confused `I`, `O`, `0` and `1`. The vault keeps a second encrypted copy of its contents under a key derived from the recovery key, so either one opens it.
 
-To use it, choose **Forgot passphrase?** on the unlock screen, then enter the recovery key. object0 opens the vault, removes any stored passphrase, and asks you to set a new passphrase straight away. Setting it also creates a **new** recovery key, shown once; the old one stops working.
+To use it, choose **Forgot passphrase?** on the unlock screen, then enter the recovery key, dashes included. object0 opens the vault, removes any stored passphrase, and asks you to set a new passphrase straight away (with **Remember in OS keychain** on by default). Setting it also creates a **new** recovery key, shown once; the old one stops working.
 
 The new-passphrase step after recovery is the only place object0 changes a passphrase. There is no separate "change passphrase" setting.
 
@@ -44,7 +46,7 @@ Vaults created by very early versions of object0 may have no recovery key; the r
 
 ## Starting over
 
-If you have lost both the passphrase and the recovery key, the vault can't be decrypted, by you or anyone else. The recovery screen's **Reset** tab deletes the vault and every profile in it (type `DELETE` to confirm) so you can create a new one. Your buckets and their contents aren't touched; only the profiles stored on this computer are lost, and you add them again with your provider keys.
+If you have lost both the passphrase and the recovery key, the vault can't be decrypted, by you or anyone else. The recovery screen's **Reset** tab deletes the vault and every profile in it (type `DELETE` to confirm) so you can create a new one. Your buckets and their contents aren't touched; only the profiles stored on this computer are lost, and you add them again with your provider keys. Reset deletes only the vault and the stored passphrase: favourites, live sync rules, job history and tabs stay, still pointing at the old profiles, so remove the old sync rules once you have a new vault.
 
 ## Share links
 

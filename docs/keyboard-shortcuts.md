@@ -4,7 +4,9 @@ This page lists every keyboard shortcut and what the command palette can do. The
 
 On macOS, `Cmd` works wherever this page says `Ctrl`.
 
-## Anywhere in the app
+## App-wide
+
+These work on the main screen once the vault is unlocked, even while you are typing in a text field.
 
 | Shortcut | Action |
 |---|---|
@@ -17,7 +19,7 @@ On macOS, `Cmd` works wherever this page says `Ctrl`.
 
 ## In the file list
 
-These work in the table view once a row has focus (select a row, or move into the list with the arrow keys).
+These work in the table view once a row has focus (select a row, or move into the list with the arrow keys). The grid view has no keyboard selection.
 
 | Shortcut | Action |
 |---|---|
@@ -26,7 +28,7 @@ These work in the table view once a row has focus (select a row, or move into th
 | `Space` | Select or deselect the focused row |
 | `Enter` | Open the focused folder |
 | `F2` | Rename the focused file |
-| `Ctrl+A` | Select every listed item |
+| `Ctrl+A` | Select every item on the page, including items hidden by a filter |
 | `Esc` | Clear the selection; press again to leave the list |
 | `Backspace` | Go back to the folder you came from |
 | `Shift+F10` or the `Menu` key | Open the focused row's menu |
