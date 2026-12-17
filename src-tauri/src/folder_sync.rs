@@ -106,16 +106,6 @@ pub(crate) fn forget_folder_sync_records_with(
     cleared
 }
 
-/// Stops a rule whose records no longer describe its folder or bucket, and
-/// forgets them.
-pub(crate) fn stop_folder_sync_rule_forgetting_records(
-    app: &AppHandle,
-    rule_id: &str,
-) -> Result<(), String> {
-    stop_folder_sync_rule(app, rule_id);
-    forget_folder_sync_records_with(rule_id, || remove_folder_sync_file_records(rule_id))
-}
-
 /// Lets an ending task release its rule: removes the rule's entry if it is
 /// the task's own, and says whether the task may finish up (set the rule's
 /// final status). A rule restarted by an edit already has a new task, whose
@@ -135,7 +125,8 @@ pub(crate) fn remove_folder_sync_task_if_current(
     }
 }
 
-/// Whether an edit points a rule at another folder, bucket or prefix. Its
+/// Whether an edit points a rule at another folder, profile (account or
+/// endpoint), bucket or prefix. Its
 /// records then describe files that aren't there, so they are cleared and the
 /// next pass is a new rule's first pass, which never deletes anything.
 pub(crate) fn folder_sync_rule_repointed(
@@ -143,6 +134,7 @@ pub(crate) fn folder_sync_rule_repointed(
     after: &FolderSyncRuleRecord,
 ) -> bool {
     before.local_path != after.local_path
+        || before.profile_id != after.profile_id
         || before.bucket != after.bucket
         || before.bucket_prefix != after.bucket_prefix
 }
@@ -181,6 +173,96 @@ pub(crate) fn apply_folder_sync_rule_update(
     Ok((updated, forget_records))
 }
 
+/// What the update RPC asks of the app: the rules file and the rule's task.
+pub(crate) trait FolderSyncRuleOps {
+    fn load_rules(&mut self) -> Vec<FolderSyncRuleRecord>;
+    fn save_rules(&mut self, rules: &[FolderSyncRuleRecord]) -> Result<(), String>;
+    fn stop(&mut self, rule_id: &str);
+    fn forget_records(&mut self, rule_id: &str) -> Result<(), String>;
+    fn start(&mut self, rule_id: &str);
+}
+
+pub(crate) struct AppFolderSyncRuleOps<'a>(pub(crate) &'a AppHandle);
+
+impl FolderSyncRuleOps for AppFolderSyncRuleOps<'_> {
+    fn load_rules(&mut self) -> Vec<FolderSyncRuleRecord> {
+        load_folder_sync_rules_records()
+    }
+    fn save_rules(&mut self, rules: &[FolderSyncRuleRecord]) -> Result<(), String> {
+        save_folder_sync_rules_records(rules)
+    }
+    fn stop(&mut self, rule_id: &str) {
+        stop_folder_sync_rule(self.0, rule_id);
+    }
+    fn forget_records(&mut self, rule_id: &str) -> Result<(), String> {
+        forget_folder_sync_records_with(rule_id, || remove_folder_sync_file_records(rule_id))
+    }
+    fn start(&mut self, rule_id: &str) {
+        let _ = start_folder_sync_rule(self.0, rule_id);
+    }
+}
+
+/// Edits a stored rule. The rule is stopped first, so a pass still running
+/// sees its cancel flag before it acts. An edit that makes its records unsafe
+/// ([`folder_sync_edit_forgets_records`]) forgets them before the save, and
+/// again after it, so a pass started in between (Sync now, start-all) can't
+/// write a record for the old place under the new epoch. On failure the stored
+/// rule is unchanged and runs again as it was.
+pub(crate) fn run_folder_sync_rule_update(
+    rule_id: &str,
+    update: Map<String, Value>,
+    ops: &mut impl FolderSyncRuleOps,
+) -> Result<FolderSyncRuleRecord, String> {
+    let rules_lock = lock_folder_sync_rules();
+    let mut rules = ops.load_rules();
+    let Some(rule) = rules.iter_mut().find(|rule| rule.id == rule_id) else {
+        return Err("Rule not found".to_string());
+    };
+    let (updated, forget_records) = apply_folder_sync_rule_update(rule, update)?;
+    *rule = updated.clone();
+
+    ops.stop(rule_id);
+    if forget_records {
+        if let Err(err) = ops.forget_records(rule_id) {
+            drop(rules_lock);
+            ops.start(rule_id);
+            return Err(format!("Couldn't forget the rule's synced files: {err}"));
+        }
+    }
+    if let Err(err) = ops.save_rules(&rules) {
+        drop(rules_lock);
+        ops.start(rule_id);
+        return Err(if forget_records {
+            format!(
+                "Couldn't save the rule: {err}. Its sync records were reset, \
+                 so its next pass deletes nothing."
+            )
+        } else {
+            err
+        });
+    }
+    drop(rules_lock);
+
+    if forget_records {
+        let _ = ops.forget_records(rule_id);
+    }
+    if updated.enabled {
+        ops.start(rule_id);
+    }
+    Ok(updated)
+}
+
+/// Whether a pass may still act: its rule wasn't stopped, and its records
+/// weren't forgotten (repointed, removed or re-directed) since it took
+/// `record_epoch`.
+pub(crate) fn folder_sync_pass_may_act(
+    cancel_flag: &AtomicBool,
+    rule_id: &str,
+    record_epoch: u64,
+) -> bool {
+    !cancel_flag.load(Ordering::SeqCst) && folder_sync_record_epoch(rule_id) == record_epoch
+}
+
 pub(crate) async fn run_folder_sync_once(
     app: &AppHandle,
     rule: &FolderSyncRuleRecord,
@@ -197,8 +279,9 @@ pub(crate) async fn run_folder_sync_once(
     let plan = generate_folder_sync_diff_for_rule(rule, &client, &known_records).await?;
     let held_back_note = held_back_message(&plan.held_back, &plan.unreadable);
     let diff = plan.diff;
-    // The rule may have been stopped (and repointed) while it was planning.
-    if control.cancel_flag.load(Ordering::SeqCst) {
+    // The rule may have been stopped, or its records forgotten, while it was
+    // planning.
+    if !folder_sync_pass_may_act(&control.cancel_flag, &rule.id, record_epoch) {
         return Err(JOB_CANCELLED.to_string());
     }
     for conflict in &diff.conflicts {
@@ -441,7 +524,7 @@ pub(crate) async fn run_folder_sync_once(
     }
 
     for entry in &diff.delete_local {
-        if control.cancel_flag.load(Ordering::SeqCst) {
+        if !folder_sync_pass_may_act(&control.cancel_flag, &rule.id, record_epoch) {
             return Err(JOB_CANCELLED.to_string());
         }
         if control.pause_flag.load(Ordering::SeqCst) {
@@ -472,7 +555,7 @@ pub(crate) async fn run_folder_sync_once(
     }
 
     if !diff.delete_remote.is_empty() {
-        if control.cancel_flag.load(Ordering::SeqCst) {
+        if !folder_sync_pass_may_act(&control.cancel_flag, &rule.id, record_epoch) {
             return Err(JOB_CANCELLED.to_string());
         }
         if control.pause_flag.load(Ordering::SeqCst) {
@@ -1264,7 +1347,8 @@ pub(crate) async fn generate_folder_sync_diff_for_rule(
     let local_scan = scan_local_root_for_rule(rule, known_records)?;
 
     let bucket_prefix = normalize_prefix(&rule.bucket_prefix);
-    let remote_objects = s3_list_all_objects(client, &rule.bucket, &bucket_prefix).await?;
+    let listing = s3_list_all_objects(client, &rule.bucket, &bucket_prefix).await;
+    let remote_objects = check_bucket_listing(rule, listing, known_records)?;
 
     Ok(plan_folder_sync_diff(
         rule,
@@ -1272,6 +1356,66 @@ pub(crate) async fn generate_folder_sync_diff_for_rule(
         remote_objects,
         known_records,
     ))
+}
+
+/// A bucket key's path relative to the rule's prefix, or `None` for a key
+/// outside it, a folder marker, or an excluded path.
+fn remote_relative_path(
+    key: &str,
+    bucket_prefix: &str,
+    exclude_patterns: &[String],
+) -> Option<String> {
+    let relative = key.strip_prefix(bucket_prefix)?;
+    if relative.is_empty()
+        || relative.ends_with('/')
+        || is_excluded_path(relative, exclude_patterns)
+    {
+        return None;
+    }
+    Some(relative.to_string())
+}
+
+/// Checks the bucket listing before planning. A failed listing refuses the
+/// pass. A rule that can delete local files (Bidirectional, RemoteToLocal)
+/// and has synced files also refuses while none of them is in the listing:
+/// an empty or emptied bucket, a wrong prefix, or a profile now pointing at
+/// another account or endpoint would otherwise turn each one into a local
+/// delete. Emptying the bucket on purpose therefore needs the rule removed
+/// and added again.
+pub(crate) fn check_bucket_listing(
+    rule: &FolderSyncRuleRecord,
+    listing: Result<Vec<RemoteObject>, String>,
+    known_records: &[FolderSyncFileRecord],
+) -> Result<Vec<RemoteObject>, String> {
+    let bucket_prefix = normalize_prefix(&rule.bucket_prefix);
+    let place = match bucket_prefix.trim_end_matches('/') {
+        "" => rule.bucket.clone(),
+        prefix => format!("{}/{prefix}", rule.bucket),
+    };
+    let objects = listing.map_err(|err| {
+        format!("Couldn't list {place}: {err}. Sync resumes when it can be listed.")
+    })?;
+
+    let relevant: Vec<&str> = known_records
+        .iter()
+        .map(|known| known.relative_path.as_str())
+        .filter(|path| !is_excluded_path(path, &rule.exclude_patterns))
+        .collect();
+    if rule.direction == SyncDirection::LocalToRemote || relevant.is_empty() {
+        return Ok(objects);
+    }
+    let listed: HashSet<String> = objects
+        .iter()
+        .filter_map(|object| {
+            remote_relative_path(&object.key, &bucket_prefix, &rule.exclude_patterns)
+        })
+        .collect();
+    if !relevant.iter().any(|path| listed.contains(*path)) {
+        return Err(format!(
+            "None of the files this rule has synced are in {place}. Sync resumes when they're back."
+        ));
+    }
+    Ok(objects)
 }
 
 /// The actions that bring a rule's local files, remote objects and known
@@ -1304,20 +1448,10 @@ pub(crate) fn plan_folder_sync_diff(
         last_modified,
     } in remote_objects
     {
-        let relative = if bucket_prefix.is_empty() {
-            key.clone()
-        } else if key.starts_with(&bucket_prefix) {
-            key[bucket_prefix.len()..].to_string()
-        } else {
+        let Some(relative) = remote_relative_path(&key, &bucket_prefix, &rule.exclude_patterns)
+        else {
             continue;
         };
-
-        if relative.is_empty() || relative.ends_with('/') {
-            continue;
-        }
-        if is_excluded_path(&relative, &rule.exclude_patterns) {
-            continue;
-        }
 
         remote_map.insert(
             relative,
@@ -2044,7 +2178,9 @@ mod tests {
         other_bucket.bucket = "elsewhere".into();
         let mut other_prefix = base.clone();
         other_prefix.bucket_prefix = "backup/".into();
-        for repointed in [&moved, &other_bucket, &other_prefix] {
+        let mut other_profile = base.clone();
+        other_profile.profile_id = "other-account".into();
+        for repointed in [&moved, &other_bucket, &other_prefix, &other_profile] {
             assert!(folder_sync_rule_repointed(&base, repointed));
         }
 
@@ -2202,5 +2338,232 @@ mod tests {
 
         let bad = json!({ "id": "rule", "direction": "sideways" });
         assert!(apply_folder_sync_rule_update(&stored, bad.as_object().cloned().unwrap()).is_err());
+    }
+
+    #[test]
+    fn a_pass_acts_only_while_running_and_its_records_are_current() {
+        let rule_id = "may-act-rule";
+        let cancel = AtomicBool::new(false);
+        let epoch = folder_sync_record_epoch(rule_id);
+        assert!(folder_sync_pass_may_act(&cancel, rule_id, epoch));
+        cancel.store(true, Ordering::SeqCst);
+        assert!(!folder_sync_pass_may_act(&cancel, rule_id, epoch));
+        cancel.store(false, Ordering::SeqCst);
+        forget_folder_sync_records_with(rule_id, || Ok(())).unwrap();
+        assert!(!folder_sync_pass_may_act(&cancel, rule_id, epoch));
+    }
+
+    /// Records what the update RPC asks of the app, in order.
+    struct FakeRuleOps {
+        rules: Vec<FolderSyncRuleRecord>,
+        calls: Vec<&'static str>,
+        fail_save: bool,
+        fail_forget: bool,
+    }
+
+    impl FakeRuleOps {
+        fn new(rule: FolderSyncRuleRecord) -> Self {
+            FakeRuleOps {
+                rules: vec![rule],
+                calls: Vec::new(),
+                fail_save: false,
+                fail_forget: false,
+            }
+        }
+    }
+
+    impl FolderSyncRuleOps for FakeRuleOps {
+        fn load_rules(&mut self) -> Vec<FolderSyncRuleRecord> {
+            self.calls.push("load");
+            self.rules.clone()
+        }
+        fn save_rules(&mut self, rules: &[FolderSyncRuleRecord]) -> Result<(), String> {
+            self.calls.push("save");
+            if self.fail_save {
+                return Err("disk full".into());
+            }
+            self.rules = rules.to_vec();
+            Ok(())
+        }
+        fn stop(&mut self, _rule_id: &str) {
+            self.calls.push("stop");
+        }
+        fn forget_records(&mut self, _rule_id: &str) -> Result<(), String> {
+            self.calls.push("forget");
+            if self.fail_forget {
+                return Err("locked".into());
+            }
+            Ok(())
+        }
+        fn start(&mut self, _rule_id: &str) {
+            self.calls.push("start");
+        }
+    }
+
+    fn update(value: Value) -> Map<String, Value> {
+        value.as_object().cloned().unwrap()
+    }
+
+    #[test]
+    fn a_repointing_edit_forgets_records_before_and_after_saving() {
+        let mut ops = FakeRuleOps::new(rule(Path::new("/data"), SyncDirection::Bidirectional));
+        let updated = run_folder_sync_rule_update(
+            "rule",
+            update(json!({ "id": "rule", "localPath": "/elsewhere" })),
+            &mut ops,
+        )
+        .unwrap();
+        assert_eq!(updated.local_path, "/elsewhere");
+        assert_eq!(ops.calls, ["load", "stop", "forget", "save", "forget", "start"]);
+        assert_eq!(ops.rules[0].local_path, "/elsewhere");
+    }
+
+    #[test]
+    fn other_edits_keep_records() {
+        let mut ops = FakeRuleOps::new(rule(Path::new("/data"), SyncDirection::Bidirectional));
+        run_folder_sync_rule_update(
+            "rule",
+            update(json!({ "id": "rule", "pollIntervalMs": 60000 })),
+            &mut ops,
+        )
+        .unwrap();
+        assert_eq!(ops.calls, ["load", "stop", "save", "start"]);
+    }
+
+    #[test]
+    fn a_disabled_rule_is_saved_but_not_started() {
+        let mut ops = FakeRuleOps::new(rule(Path::new("/data"), SyncDirection::Bidirectional));
+        run_folder_sync_rule_update(
+            "rule",
+            update(json!({ "id": "rule", "enabled": false })),
+            &mut ops,
+        )
+        .unwrap();
+        assert_eq!(ops.calls, ["load", "stop", "save"]);
+    }
+
+    #[test]
+    fn a_failed_save_after_forgetting_says_the_records_were_reset() {
+        let mut ops = FakeRuleOps::new(rule(Path::new("/data"), SyncDirection::Bidirectional));
+        ops.fail_save = true;
+        let err = run_folder_sync_rule_update(
+            "rule",
+            update(json!({ "id": "rule", "direction": "remote-to-local" })),
+            &mut ops,
+        )
+        .unwrap_err();
+        assert_eq!(
+            err,
+            "Couldn't save the rule: disk full. Its sync records were reset, \
+             so its next pass deletes nothing."
+        );
+        assert_eq!(ops.calls, ["load", "stop", "forget", "save", "start"]);
+        assert_eq!(ops.rules[0].direction, SyncDirection::Bidirectional);
+    }
+
+    #[test]
+    fn a_failed_forget_refuses_the_edit_and_restarts_the_rule() {
+        let mut ops = FakeRuleOps::new(rule(Path::new("/data"), SyncDirection::Bidirectional));
+        ops.fail_forget = true;
+        let err = run_folder_sync_rule_update(
+            "rule",
+            update(json!({ "id": "rule", "bucket": "elsewhere" })),
+            &mut ops,
+        )
+        .unwrap_err();
+        assert_eq!(err, "Couldn't forget the rule's synced files: locked");
+        assert_eq!(ops.calls, ["load", "stop", "forget", "start"]);
+        assert_eq!(ops.rules[0].bucket, "bucket");
+    }
+
+    #[test]
+    fn updating_an_unknown_rule_fails() {
+        let mut ops = FakeRuleOps::new(rule(Path::new("/data"), SyncDirection::Bidirectional));
+        let err = run_folder_sync_rule_update("nope", update(json!({ "id": "nope" })), &mut ops)
+            .unwrap_err();
+        assert_eq!(err, "Rule not found");
+        assert_eq!(ops.calls, ["load"]);
+    }
+
+    const LOCAL_DELETING_DIRECTIONS: [SyncDirection; 2] =
+        [SyncDirection::Bidirectional, SyncDirection::RemoteToLocal];
+
+    #[test]
+    fn an_empty_bucket_listing_with_records_plans_nothing() {
+        let (records, _) = synced_pair();
+        for direction in LOCAL_DELETING_DIRECTIONS {
+            let mut rule = rule(Path::new("/data"), direction);
+            rule.bucket_prefix = "photos/".into();
+            let err = check_bucket_listing(&rule, Ok(Vec::new()), &records).unwrap_err();
+            assert_eq!(
+                err,
+                "None of the files this rule has synced are in bucket/photos. \
+                 Sync resumes when they're back."
+            );
+        }
+    }
+
+    #[test]
+    fn a_listing_with_only_stray_objects_plans_nothing() {
+        let (records, _) = synced_pair();
+        for direction in LOCAL_DELETING_DIRECTIONS {
+            let rule = rule(Path::new("/data"), direction);
+            let listing = vec![remote("stray.txt", 1), remote("a.txt/", 0)];
+            let err = check_bucket_listing(&rule, Ok(listing), &records).unwrap_err();
+            assert_eq!(
+                err,
+                "None of the files this rule has synced are in bucket. \
+                 Sync resumes when they're back."
+            );
+        }
+    }
+
+    #[test]
+    fn a_listing_with_one_known_object_syncs() {
+        let (records, _) = synced_pair();
+        for direction in LOCAL_DELETING_DIRECTIONS {
+            let rule = rule(Path::new("/data"), direction);
+            let listing = vec![remote("a.txt", 1), remote("new.txt", 4)];
+            let checked = check_bucket_listing(&rule, Ok(listing), &records).unwrap();
+            assert_eq!(checked.len(), 2);
+        }
+    }
+
+    #[test]
+    fn a_listing_under_a_prefix_is_matched_by_relative_path() {
+        let (records, _) = synced_pair();
+        let mut rule = rule(Path::new("/data"), SyncDirection::Bidirectional);
+        rule.bucket_prefix = "photos".into();
+        assert!(check_bucket_listing(&rule, Ok(vec![remote("photos/a.txt", 1)]), &records).is_ok());
+        assert!(check_bucket_listing(&rule, Ok(vec![remote("a.txt", 1)]), &records).is_err());
+    }
+
+    #[test]
+    fn a_failed_listing_plans_nothing() {
+        let (records, _) = synced_pair();
+        for direction in [
+            SyncDirection::Bidirectional,
+            SyncDirection::LocalToRemote,
+            SyncDirection::RemoteToLocal,
+        ] {
+            let rule = rule(Path::new("/data"), direction);
+            let err = check_bucket_listing(&rule, Err("timed out".into()), &records).unwrap_err();
+            assert_eq!(
+                err,
+                "Couldn't list bucket: timed out. Sync resumes when it can be listed."
+            );
+        }
+    }
+
+    #[test]
+    fn local_to_remote_and_new_rules_ignore_an_empty_listing() {
+        let (records, _) = synced_pair();
+        let l2r = rule(Path::new("/data"), SyncDirection::LocalToRemote);
+        assert!(check_bucket_listing(&l2r, Ok(Vec::new()), &records).is_ok());
+        let bidi = rule(Path::new("/data"), SyncDirection::Bidirectional);
+        assert!(check_bucket_listing(&bidi, Ok(Vec::new()), &[]).is_ok());
+        let mut excluded = bidi.clone();
+        excluded.exclude_patterns = vec!["*.txt".into()];
+        assert!(check_bucket_listing(&excluded, Ok(Vec::new()), &records).is_ok());
     }
 }
