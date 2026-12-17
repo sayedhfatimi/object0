@@ -147,6 +147,19 @@ pub(crate) fn folder_sync_rule_repointed(
         || before.bucket_prefix != after.bucket_prefix
 }
 
+/// Whether an edit makes a rule's records unsafe to keep: it points the rule
+/// elsewhere, or turns a RemoteToLocal rule (which never deletes from the
+/// bucket) into one that can. Either way its next pass is a new rule's first
+/// pass, which never deletes anything.
+pub(crate) fn folder_sync_edit_forgets_records(
+    before: &FolderSyncRuleRecord,
+    after: &FolderSyncRuleRecord,
+) -> bool {
+    folder_sync_rule_repointed(before, after)
+        || (before.direction == SyncDirection::RemoteToLocal
+            && after.direction != SyncDirection::RemoteToLocal)
+}
+
 pub(crate) async fn run_folder_sync_once(
     app: &AppHandle,
     rule: &FolderSyncRuleRecord,
@@ -2121,5 +2134,30 @@ mod tests {
         assert!(tasks.is_empty());
         // Stopped normally: the entry is already gone, and the task finishes up.
         assert!(remove_folder_sync_task_if_current(&mut tasks, "rule", &old));
+    }
+
+    #[test]
+    fn a_direction_that_starts_deleting_from_the_bucket_forgets_records() {
+        use SyncDirection::*;
+        let with = |direction| rule(Path::new("/data"), direction);
+        for (before, after, forgets) in [
+            (RemoteToLocal, Bidirectional, true),
+            (RemoteToLocal, LocalToRemote, true),
+            (Bidirectional, LocalToRemote, false),
+            (LocalToRemote, Bidirectional, false),
+            (Bidirectional, RemoteToLocal, false),
+            (LocalToRemote, RemoteToLocal, false),
+            (RemoteToLocal, RemoteToLocal, false),
+        ] {
+            assert_eq!(
+                folder_sync_edit_forgets_records(&with(before), &with(after)),
+                forgets,
+                "{before:?} -> {after:?}"
+            );
+        }
+        // A repoint still forgets them whatever the direction.
+        let mut moved = with(Bidirectional);
+        moved.bucket = "elsewhere".into();
+        assert!(folder_sync_edit_forgets_records(&with(Bidirectional), &moved));
     }
 }
