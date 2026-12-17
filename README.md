@@ -23,7 +23,7 @@ Built with [Tauri](https://tauri.app) · [Rust](https://www.rust-lang.org) · [B
 ## Highlights
 
 - **Multi-provider**: One app for all your S3-compatible storage
-- **Encrypted vault**: AES-256-GCM encryption; API keys never leave the native backend
+- **Encrypted vault**: AES-256-GCM encryption; secret keys are never sent back to the interface
 - **Folder sync**: Bidirectional, Google Drive-style sync with conflict resolution
 - **Cross-platform**: Native builds for macOS, Linux, and Windows via Tauri
 - **Fast transfers**: Multipart uploads, concurrent job queue, live progress events
