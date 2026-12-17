@@ -1,4 +1,4 @@
-import type { S3Object } from "@shared/s3.types";
+import type { S3Object, S3Prefix } from "@shared/s3.types";
 import { act } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { rpcCall } from "@/lib/rpc-client";
@@ -18,65 +18,108 @@ const { ObjectToolbar } = await import("./ObjectToolbar");
 // saved name (here as it would on Windows) and the toast must show that one.
 const KEY = "reports/CON.txt";
 const SAVED = "_CON.txt";
+const FOLDER = "photos/";
 
 const objects: S3Object[] = [
   { key: KEY, size: 1, lastModified: "2026-01-01T00:00:00.000Z", etag: "x" },
 ];
+const prefixes: S3Prefix[] = [{ prefix: FOLDER }];
 
 const mockedRpc = vi.mocked(rpcCall);
 
+/** Answers `transfer:download` and `transfer:download-folder`. */
+function answer(responses: {
+  download?: () => unknown;
+  folder?: () => unknown;
+}) {
+  mockedRpc.mockImplementation((async (method: string) => {
+    if (method === "transfer:download") {
+      return (
+        responses.download ?? (() => ({ jobId: "j", fileName: SAVED }))
+      )();
+    }
+    if (method === "transfer:download-folder") {
+      return (responses.folder ?? (() => ({ jobIds: ["a", "b"] })))();
+    }
+    return { jobIds: [] };
+  }) as unknown as typeof rpcCall);
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
-  mockedRpc.mockImplementation((async (method: string) =>
-    method === "transfer:download"
-      ? { jobId: "job-1", fileName: SAVED }
-      : { jobIds: [] }) as unknown as typeof rpcCall);
+  answer({});
   useProfileStore.setState({ activeProfileId: "profile-1" });
   useBucketStore.setState({ selectedBucket: "bucket-1" });
   useObjectStore.setState({ selectedKeys: new Set() });
 });
 
-function downloadCall() {
-  return mockedRpc.mock.calls.find(
-    ([method]) => method === "transfer:download",
-  );
+function call(method: string) {
+  return mockedRpc.mock.calls.find(([name]) => name === method);
 }
 
-describe("single-file download toast", () => {
-  it("names the file the backend saved, from the context menu", async () => {
-    const { container } = await render(
-      <ObjectTable
-        objects={objects}
-        prefixes={[]}
-        selectedKeys={new Set()}
-        sortField="key"
-        sortDir="asc"
-        loading={false}
-        onNavigate={() => {}}
-        onSort={() => {}}
-        onToggleSelect={() => {}}
-        onSelectAll={() => {}}
-        onClearSelection={() => {}}
-      />,
+/** Right-clicks the row for `key` in the object table and picks Download. */
+async function downloadFromContextMenu(key: string) {
+  const { container } = await render(
+    <ObjectTable
+      objects={objects}
+      prefixes={prefixes}
+      selectedKeys={new Set()}
+      sortField="key"
+      sortDir="asc"
+      loading={false}
+      onNavigate={() => {}}
+      onSort={() => {}}
+      onToggleSelect={() => {}}
+      onSelectAll={() => {}}
+      onClearSelection={() => {}}
+    />,
+  );
+  // Folders are listed first.
+  const index = key === FOLDER ? 0 : 1;
+  const row = container.querySelector(
+    `[data-row-index="${index}"]`,
+  ) as HTMLElement;
+  await act(async () => {
+    row.querySelector("td")?.dispatchEvent(
+      new MouseEvent("contextmenu", {
+        bubbles: true,
+        cancelable: true,
+        clientX: 40,
+        clientY: 60,
+      }),
     );
-    const row = container.querySelector('[data-row-index="0"]') as HTMLElement;
-    await act(async () => {
-      row.querySelector("td")?.dispatchEvent(
-        new MouseEvent("contextmenu", {
-          bubbles: true,
-          cancelable: true,
-          clientX: 40,
-          clientY: 60,
-        }),
-      );
-    });
-    const download = Array.from(
-      document.body.querySelectorAll('[role="menuitem"]'),
-    ).find((el) => el.textContent?.trim() === "Download") as HTMLElement;
-    await press(download);
-    await act(async () => {});
+  });
+  const download = Array.from(
+    document.body.querySelectorAll('[role="menuitem"]'),
+  ).find((el) => el.textContent?.trim() === "Download") as HTMLElement;
+  await press(download);
+  await act(async () => {});
+}
 
-    expect(downloadCall()?.[1]).toEqual({
+/** Selects `key` and presses the toolbar's Download button. */
+async function downloadFromToolbar(key: string) {
+  useObjectStore.setState({ selectedKeys: new Set([key]) });
+  const { container } = await render(<ObjectToolbar />);
+  await press(
+    container.querySelector('button[title="Download selected"]') as HTMLElement,
+  );
+  await act(async () => {});
+}
+
+const callers = [
+  ["context menu", downloadFromContextMenu],
+  ["toolbar", downloadFromToolbar],
+] as const;
+
+// Tauri rejects with the backend's error string, not an Error.
+const NO_HOME =
+  "Couldn't find your Downloads folder: neither HOME nor USERPROFILE is set to a full path";
+
+describe.each(callers)("download toasts, from the %s", (_, download) => {
+  it("names the file the backend saved", async () => {
+    await download(KEY);
+
+    expect(call("transfer:download")?.[1]).toEqual({
       profileId: "profile-1",
       bucket: "bucket-1",
       key: KEY,
@@ -84,82 +127,38 @@ describe("single-file download toast", () => {
     expect(toast.info).toHaveBeenCalledWith(`Downloading ${SAVED}`);
   });
 
-  it("names the file the backend saved, from the toolbar", async () => {
-    useObjectStore.setState({ selectedKeys: new Set([KEY]) });
-    const { container } = await render(<ObjectToolbar />);
-    const button = container.querySelector(
-      'button[title="Download selected"]',
-    ) as HTMLElement;
-    await press(button);
-    await act(async () => {});
-
-    expect(downloadCall()?.[1]).toEqual({
-      profileId: "profile-1",
-      bucket: "bucket-1",
-      key: KEY,
+  it("shows the backend's error", async () => {
+    answer({
+      download: () => {
+        throw NO_HOME;
+      },
     });
-    expect(toast.info).toHaveBeenCalledWith(`Downloading ${SAVED}`);
-  });
-
-  // Tauri rejects with the backend's error string, not an Error.
-  const NO_HOME =
-    "Couldn't find your Downloads folder: neither HOME nor USERPROFILE is set to a full path";
-
-  function rejectDownloads() {
-    mockedRpc.mockImplementation((async (method: string) => {
-      if (method === "transfer:download") throw NO_HOME;
-      return { jobIds: [] };
-    }) as unknown as typeof rpcCall);
-  }
-
-  it("shows the backend's error, from the context menu", async () => {
-    rejectDownloads();
-    const { container } = await render(
-      <ObjectTable
-        objects={objects}
-        prefixes={[]}
-        selectedKeys={new Set()}
-        sortField="key"
-        sortDir="asc"
-        loading={false}
-        onNavigate={() => {}}
-        onSort={() => {}}
-        onToggleSelect={() => {}}
-        onSelectAll={() => {}}
-        onClearSelection={() => {}}
-      />,
-    );
-    const row = container.querySelector('[data-row-index="0"]') as HTMLElement;
-    await act(async () => {
-      row.querySelector("td")?.dispatchEvent(
-        new MouseEvent("contextmenu", {
-          bubbles: true,
-          cancelable: true,
-          clientX: 40,
-          clientY: 60,
-        }),
-      );
-    });
-    const download = Array.from(
-      document.body.querySelectorAll('[role="menuitem"]'),
-    ).find((el) => el.textContent?.trim() === "Download") as HTMLElement;
-    await press(download);
-    await act(async () => {});
+    await download(KEY);
 
     expect(toast.error).toHaveBeenCalledWith(NO_HOME);
   });
 
-  it("shows the backend's error, from the toolbar", async () => {
-    rejectDownloads();
-    useObjectStore.setState({ selectedKeys: new Set([KEY]) });
-    const { container } = await render(<ObjectToolbar />);
-    await press(
-      container.querySelector(
-        'button[title="Download selected"]',
-      ) as HTMLElement,
-    );
-    await act(async () => {});
+  it("says so when a folder queues nothing", async () => {
+    // A folder holding only empty-folder markers: the backend skips them all.
+    answer({ folder: () => ({ jobIds: [] }) });
+    await download(FOLDER);
 
-    expect(toast.error).toHaveBeenCalledWith(NO_HOME);
+    expect(call("transfer:download-folder")).toBeDefined();
+    expect(toast.info).not.toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalledWith("Folder is empty");
+  });
+
+  it("stays quiet when the folder pick is cancelled", async () => {
+    answer({
+      folder: () => {
+        throw "No destination folder selected";
+      },
+    });
+    await download(FOLDER);
+
+    expect(call("transfer:download-folder")).toBeDefined();
+    expect(toast.info).not.toHaveBeenCalled();
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(toast.success).not.toHaveBeenCalled();
   });
 });

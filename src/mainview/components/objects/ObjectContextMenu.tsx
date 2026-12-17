@@ -81,6 +81,9 @@ export function ObjectContextMenu({ menu, onRename }: ObjectContextMenuProps) {
         if (result.jobIds.length > 0) {
           useUIStore.getState().setJobPanelOpen(true);
           toast.info(`Downloading folder (${result.jobIds.length} files)`);
+        } else {
+          // Only empty-folder markers (or nothing safe to write) were found.
+          toast.error("Folder is empty");
         }
       } else {
         const { fileName: savedAs } = await rpcCall("transfer:download", {

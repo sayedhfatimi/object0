@@ -3,31 +3,36 @@
 
 use super::*;
 
+/// Expands a leading `~/` with `HOME`, as before 2.0: uploads and folder sync
+/// rely on this rule, so it does not use [`home_dir_with`]'s fallback. With no
+/// `HOME` the path is returned as given.
 pub(crate) fn expand_user_path(path: &str) -> PathBuf {
     expand_user_path_with(path, crate::updater::process_env)
 }
 
-/// Expands a leading `~/` to the user's home folder ([`home_dir_with`]). With no
-/// usable home the path is returned as given.
 pub(crate) fn expand_user_path_with(
     path: &str,
     lookup: impl Fn(&str) -> Option<String>,
 ) -> PathBuf {
     if let Some(stripped) = path.strip_prefix("~/") {
-        if let Some(home) = home_dir_with(lookup) {
-            return home.join(stripped);
+        if let Some(home) = lookup("HOME") {
+            return PathBuf::from(home).join(stripped);
         }
     }
     PathBuf::from(path)
 }
 
-/// The user's home folder: `HOME`, else `USERPROFILE` (Windows rarely sets
-/// `HOME`). A blank or relative value is skipped, so nothing is ever resolved
-/// against the working directory.
+/// The user's home folder for downloads: `HOME`, else `USERPROFILE` (Windows
+/// rarely sets `HOME`). A blank or relative value is skipped, so nothing is
+/// ever resolved against the working directory; a usable value is returned
+/// exactly as set.
 pub(crate) fn home_dir_with(lookup: impl Fn(&str) -> Option<String>) -> Option<PathBuf> {
     ["HOME", "USERPROFILE"].into_iter().find_map(|key| {
         let value = lookup(key)?;
-        let path = PathBuf::from(value.trim());
+        if value.trim().is_empty() {
+            return None;
+        }
+        let path = PathBuf::from(value);
         path.is_absolute().then_some(path)
     })
 }
@@ -731,9 +736,17 @@ mod downloads_dir_tests {
             downloads_dir_with(&lookup),
             Ok(PathBuf::from(&home).join("Downloads"))
         );
+    }
+
+    #[test]
+    fn the_home_value_is_used_as_given() {
+        // Trimmed only to tell a blank value; a real path keeps its spaces.
+        let home = abs("home-me ");
+        let lookup = env(&[("HOME", home.as_str())]);
+        assert_eq!(home_dir_with(&lookup), Some(PathBuf::from(&home)));
         assert_eq!(
-            expand_user_path_with("~/Downloads/a.txt", &lookup),
-            PathBuf::from(&home).join("Downloads/a.txt")
+            downloads_dir_with(&lookup),
+            Ok(PathBuf::from(&home).join("Downloads"))
         );
     }
 
@@ -746,10 +759,46 @@ mod downloads_dir_tests {
             Ok(PathBuf::from(&profile).join("Downloads"))
         );
         assert_eq!(home_dir_with(&lookup), Some(PathBuf::from(&profile)));
+    }
+
+    /// `expand_user_path` serves uploads and folder sync, not just downloads,
+    /// so it keeps its old rule: `~/` expands with `HOME` and nothing else.
+    #[test]
+    fn expand_user_path_keeps_its_home_only_rule() {
+        let home = abs("home-me");
+        let profile = abs("profile-me");
+        let both = env(&[("HOME", home.as_str()), ("USERPROFILE", profile.as_str())]);
         assert_eq!(
-            expand_user_path_with("~/x.txt", &lookup),
-            PathBuf::from(&profile).join("x.txt")
+            expand_user_path_with("~/Sync", &both),
+            PathBuf::from(&home).join("Sync")
         );
+        // No HOME: left as typed, even with USERPROFILE set.
+        let profile_only = env(&[("USERPROFILE", profile.as_str())]);
+        assert_eq!(
+            expand_user_path_with("~/Sync", &profile_only),
+            PathBuf::from("~/Sync")
+        );
+        assert_eq!(
+            expand_user_path_with("~/Sync", env(&[])),
+            PathBuf::from("~/Sync")
+        );
+        // HOME is used as given, blank or relative.
+        assert_eq!(
+            expand_user_path_with("~/Sync", env(&[("HOME", "")])),
+            PathBuf::from("Sync")
+        );
+        assert_eq!(
+            expand_user_path_with("~/Sync", env(&[("HOME", "rel")])),
+            PathBuf::from("rel").join("Sync")
+        );
+        // Only a leading `~/` expands.
+        for path in ["/abs/Sync", "Sync", "~", "~Sync", "a/~/b", "~\\Sync"] {
+            assert_eq!(
+                expand_user_path_with(path, &both),
+                PathBuf::from(path),
+                "{path:?}"
+            );
+        }
     }
 
     #[test]

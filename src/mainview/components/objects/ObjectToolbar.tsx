@@ -146,6 +146,9 @@ export function ObjectToolbar() {
             toast.info(
               `Downloading folder ${folderName} (${result.jobIds.length} files)`,
             );
+          } else {
+            // Only empty-folder markers (or nothing safe to write) were found.
+            toast.error("Folder is empty");
           }
         } else {
           const { fileName } = await rpcCall("transfer:download", {
