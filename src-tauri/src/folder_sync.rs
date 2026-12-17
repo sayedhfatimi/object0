@@ -148,16 +148,37 @@ pub(crate) fn folder_sync_rule_repointed(
 }
 
 /// Whether an edit makes a rule's records unsafe to keep: it points the rule
-/// elsewhere, or turns a RemoteToLocal rule (which never deletes from the
-/// bucket) into one that can. Either way its next pass is a new rule's first
-/// pass, which never deletes anything.
+/// elsewhere, or changes its direction. Records kept under one direction can
+/// mean a delete under another (a file one direction re-uploads or
+/// re-downloads, another deletes), so either way the next pass is a new
+/// rule's first pass, which never deletes anything. Deletions made before the
+/// change aren't carried across.
 pub(crate) fn folder_sync_edit_forgets_records(
     before: &FolderSyncRuleRecord,
     after: &FolderSyncRuleRecord,
 ) -> bool {
-    folder_sync_rule_repointed(before, after)
-        || (before.direction == SyncDirection::RemoteToLocal
-            && after.direction != SyncDirection::RemoteToLocal)
+    folder_sync_rule_repointed(before, after) || before.direction != after.direction
+}
+
+/// Applies an edit from the webview to a stored rule: its fields replace the
+/// stored ones. Returns the edited rule and whether the edit forgets the
+/// rule's records ([`folder_sync_edit_forgets_records`]).
+pub(crate) fn apply_folder_sync_rule_update(
+    stored: &FolderSyncRuleRecord,
+    update: Map<String, Value>,
+) -> Result<(FolderSyncRuleRecord, bool), String> {
+    let mut rule_value = serde_json::to_value(stored.clone())
+        .map_err(|err| format!("Failed to serialize stored rule: {err}"))?;
+    let Some(rule_obj) = rule_value.as_object_mut() else {
+        return Err("Invalid stored rule format".to_string());
+    };
+    for (key, value) in update {
+        rule_obj.insert(key, value);
+    }
+    let updated = serde_json::from_value::<FolderSyncRuleRecord>(rule_value)
+        .map_err(|err| format!("Invalid folder sync update: {err}"))?;
+    let forget_records = folder_sync_edit_forgets_records(stored, &updated);
+    Ok((updated, forget_records))
 }
 
 pub(crate) async fn run_folder_sync_once(
@@ -2137,27 +2158,49 @@ mod tests {
     }
 
     #[test]
-    fn a_direction_that_starts_deleting_from_the_bucket_forgets_records() {
+    fn any_change_of_direction_forgets_records() {
         use SyncDirection::*;
         let with = |direction| rule(Path::new("/data"), direction);
-        for (before, after, forgets) in [
-            (RemoteToLocal, Bidirectional, true),
-            (RemoteToLocal, LocalToRemote, true),
-            (Bidirectional, LocalToRemote, false),
-            (LocalToRemote, Bidirectional, false),
-            (Bidirectional, RemoteToLocal, false),
-            (LocalToRemote, RemoteToLocal, false),
-            (RemoteToLocal, RemoteToLocal, false),
-        ] {
-            assert_eq!(
-                folder_sync_edit_forgets_records(&with(before), &with(after)),
-                forgets,
-                "{before:?} -> {after:?}"
-            );
+        for before in [Bidirectional, LocalToRemote, RemoteToLocal] {
+            for after in [Bidirectional, LocalToRemote, RemoteToLocal] {
+                assert_eq!(
+                    folder_sync_edit_forgets_records(&with(before), &with(after)),
+                    before != after,
+                    "{before:?} -> {after:?}"
+                );
+            }
         }
-        // A repoint still forgets them whatever the direction.
+        // A repoint forgets them whatever the direction.
         let mut moved = with(Bidirectional);
         moved.bucket = "elsewhere".into();
         assert!(folder_sync_edit_forgets_records(&with(Bidirectional), &moved));
+    }
+
+    #[test]
+    fn the_update_rpc_applies_an_edit_and_decides_on_the_records() {
+        let stored = rule(Path::new("/data"), SyncDirection::Bidirectional);
+        let edit = |update: Value| {
+            let update = update.as_object().cloned().unwrap();
+            apply_folder_sync_rule_update(&stored, update).unwrap()
+        };
+
+        let (updated, forget) = edit(json!({ "id": "rule", "direction": "local-to-remote" }));
+        assert_eq!(updated.direction, SyncDirection::LocalToRemote);
+        assert!(forget);
+
+        // The webview sends the whole rule back: an unchanged direction keeps them.
+        let (_, forget) = edit(json!({ "id": "rule", "direction": "bidirectional" }));
+        assert!(!forget);
+
+        let (updated, forget) = edit(json!({ "id": "rule", "bucketPrefix": "backup/" }));
+        assert_eq!(updated.bucket_prefix, "backup/");
+        assert!(forget);
+
+        let (updated, forget) = edit(json!({ "id": "rule", "pollIntervalMs": 60000 }));
+        assert_eq!(updated.poll_interval_ms, 60_000);
+        assert!(!forget);
+
+        let bad = json!({ "id": "rule", "direction": "sideways" });
+        assert!(apply_folder_sync_rule_update(&stored, bad.as_object().cloned().unwrap()).is_err());
     }
 }
