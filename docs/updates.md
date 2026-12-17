@@ -10,11 +10,11 @@ What happens next depends on how this copy was installed.
 
 | How it was installed | What object0 does |
 |---|---|
-| macOS: the `.dmg`, the standalone binary, or a build of your own | Updates itself. |
+| macOS: the `.dmg`, the standalone binary, a development run, or a build of your own | Updates itself. |
 | Windows installer (`.exe` or `.msi`) | Updates itself. |
 | Linux AppImage | Updates itself. |
 | Linux `.deb` or `.rpm`, including `object0-bin` from the AUR | Tells you a new version exists; you install it as you installed this one. |
-| Linux or Windows standalone binary, or a development run (`bun run dev:app`) | Never checks. |
+| Linux or Windows: a standalone binary, or a development run (`bun run dev:app`) | Never checks. |
 
 ## Copies that update themselves
 
