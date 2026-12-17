@@ -165,7 +165,8 @@ export function ObjectToolbar() {
       } catch (err: unknown) {
         // Tauri rejects with the raw error string, not an Error instance.
         const message = err instanceof Error ? err.message : String(err);
-        if (message === "No destination folder selected") return;
+        // A cancelled folder pick skips that folder; the rest still download.
+        if (message === "No destination folder selected") continue;
         toast.error(message);
       }
     }

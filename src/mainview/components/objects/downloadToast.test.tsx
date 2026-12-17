@@ -162,3 +162,29 @@ describe.each(callers)("download toasts, from the %s", (_, download) => {
     expect(toast.success).not.toHaveBeenCalled();
   });
 });
+
+describe("toolbar download of several keys", () => {
+  it("carries on after a cancelled folder pick", async () => {
+    answer({
+      folder: () => {
+        throw "No destination folder selected";
+      },
+    });
+    useObjectStore.setState({ selectedKeys: new Set([FOLDER, KEY]) });
+    const { container } = await render(<ObjectToolbar />);
+    await press(
+      container.querySelector(
+        'button[title="Download selected"]',
+      ) as HTMLElement,
+    );
+    await act(async () => {});
+
+    expect(call("transfer:download")?.[1]).toEqual({
+      profileId: "profile-1",
+      bucket: "bucket-1",
+      key: KEY,
+    });
+    expect(toast.info).toHaveBeenCalledWith(`Downloading ${SAVED}`);
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+});
