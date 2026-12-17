@@ -1,5 +1,26 @@
 import { useCallback, useEffect, useRef } from "react";
-import { useResolvedTheme } from "@/stores";
+import {
+  type ColorThemeId,
+  getColorTheme,
+  particleColour,
+  type ThemeVariant,
+} from "@/lib/colorThemes";
+import { useResolvedTheme, useThemeStore } from "@/stores";
+
+/**
+ * The particle colour as "r, g, b" for a colour theme's variant: the
+ * theme's own (the --particle-rgb its palette sets), or Valeon's gold in
+ * dark and green in light, as FleetDeck draws them.
+ */
+export function themeParticleColour(
+  colorTheme: ColorThemeId,
+  variant: ThemeVariant,
+): string {
+  return particleColour(
+    getColorTheme(colorTheme).variants[variant]?.particleRgb ?? "",
+    variant === "dark",
+  );
+}
 
 interface Particle {
   x: number;
@@ -35,7 +56,10 @@ export function ParticleBackground({
   showConnections = true,
   mouseInteraction = true,
 }: ParticleBackgroundProps = {}) {
-  const isDark = useResolvedTheme() === "dark";
+  const variant = useResolvedTheme();
+  const colorTheme = useThemeStore((s) => s.colorTheme);
+  // Follows the colour theme and mode live: the draw loop restarts with it.
+  const colour = themeParticleColour(colorTheme, variant);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const particlesRef = useRef<Particle[]>([]);
   const animationRef = useRef<number>(0);
@@ -65,9 +89,8 @@ export function ParticleBackground({
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    // object0 brand: dark → cyan (~192 84% 56%), light → mid-blue (~212 60% 42%).
-    const particleColor = isDark ? "56, 196, 224" : "43, 110, 184";
-    const connectionColor = particleColor;
+    const particleColor = colour;
+    const connectionColor = colour;
 
     const resize = () => {
       const dpr = window.devicePixelRatio || 1;
@@ -163,7 +186,7 @@ export function ParticleBackground({
     connectionDistance,
     mouseInteraction,
     speed,
-    isDark,
+    colour,
   ]);
 
   return (
