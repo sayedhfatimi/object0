@@ -1,5 +1,8 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { lazy, Suspense } from "react";
+import { Button } from "@/components/app/Button";
+import { Popover } from "@/components/app/Popover";
+import { Badge } from "@/components/base/badges/badges";
 import {
   IconClockRotateLeft,
   IconFolderOpen,
@@ -21,15 +24,16 @@ import {
 } from "@/stores";
 import { ObjectBreadcrumb } from "../objects/ObjectBreadcrumb";
 import { ObjectToolbar } from "../objects/ObjectToolbar";
-import { Badge } from "../ui/badge";
-import { Button } from "../ui/button";
-import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
 import { KeyboardShortcutsDialog } from "./KeyboardShortcutsDialog";
 import { WindowControls } from "./WindowControls";
 
 const JobPanel = lazy(() =>
   import("../jobs/JobPanel").then((m) => ({ default: m.JobPanel })),
 );
+
+/** Count badge pinned to the top-right corner of a title-bar icon button. */
+const TOPBAR_BADGE =
+  "absolute -top-1 -right-1 h-4 min-w-4 justify-center px-1 py-0 text-[10px] leading-none tabular-nums";
 
 export function TopBar() {
   const activeProfile = useProfileStore((s) => s.activeProfile);
@@ -127,44 +131,53 @@ export function TopBar() {
           </Button>
           {shareHistoryCount > 0 && (
             <Badge
-              variant="outline"
-              className="absolute -top-1 -right-1 min-w-4 px-1 text-[10px]"
+              type="pill-color"
+              size="sm"
+              color="gray"
+              className={TOPBAR_BADGE}
             >
               {shareHistoryCount}
             </Badge>
           )}
         </div>
 
-        <Popover open={jobPanelOpen} onOpenChange={setJobPanelOpen}>
-          <div className="no-drag relative">
-            <PopoverTrigger
-              render={
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  title="Toggle Jobs Panel (Ctrl+J)"
-                  aria-label="Toggle jobs panel"
-                >
-                  <IconListCheck className="size-4" />
-                </Button>
-              }
-            />
-            {activeJobCount > 0 && (
-              <Badge className="absolute -top-1 -right-1 min-w-4 border-transparent bg-info px-1 text-[10px] text-info-foreground">
-                {activeJobCount}
-              </Badge>
-            )}
-          </div>
-          <PopoverContent
-            align="end"
-            sideOffset={8}
+        <div className="no-drag relative">
+          <Popover
+            open={jobPanelOpen}
+            onOpenChange={setJobPanelOpen}
+            placement="bottom end"
+            offset={8}
             className="flex w-[400px] flex-col gap-0 overflow-hidden p-0"
+            aria-label="Jobs"
+            trigger={
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                title="Toggle Jobs Panel (Ctrl+J)"
+                aria-label="Toggle jobs panel"
+              >
+                <IconListCheck className="size-4" />
+              </Button>
+            }
           >
             <Suspense fallback={null}>
               <JobPanel />
             </Suspense>
-          </PopoverContent>
-        </Popover>
+          </Popover>
+          {activeJobCount > 0 && (
+            <Badge
+              type="pill-color"
+              size="sm"
+              color="blue"
+              className={cn(
+                TOPBAR_BADGE,
+                "bg-info text-info-foreground ring-transparent",
+              )}
+            >
+              {activeJobCount}
+            </Badge>
+          )}
+        </div>
 
         <div className="no-drag relative">
           <Button
@@ -179,7 +192,15 @@ export function TopBar() {
             />
           </Button>
           {activeCount() > 0 && (
-            <Badge className="absolute -top-1 -right-1 min-w-4 px-1 text-[10px] bg-success text-success-foreground border-transparent">
+            <Badge
+              type="pill-color"
+              size="sm"
+              color="success"
+              className={cn(
+                TOPBAR_BADGE,
+                "bg-success text-success-foreground ring-transparent",
+              )}
+            >
               {activeCount()}
             </Badge>
           )}

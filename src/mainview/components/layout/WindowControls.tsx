@@ -1,12 +1,12 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useEffect, useState } from "react";
+import { Button } from "@/components/app/Button";
 import {
   IconWindowMaximize,
   IconWindowMinimize,
   IconWindowRestore,
   IconXmark,
 } from "@/lib/icons";
-import { Button } from "../ui/button";
 
 // Custom window controls for Windows/Linux, where native decorations are off.
 // macOS keeps its native traffic lights, so this component is never rendered
