@@ -80,7 +80,7 @@ describe("index.html start-up script", () => {
   });
 
   it("paints Dark for an upgrader with no saved theme, whatever the OS", () => {
-    for (const key of ["object0-ui", "object0-tabs"]) {
+    for (const key of ["object0-ui", "object0-share-history", "object0-tabs"]) {
       for (const prefersDark of [true, false]) {
         expect(run({ [key]: "{}" }, prefersDark), key).toEqual(valeon(true));
       }
