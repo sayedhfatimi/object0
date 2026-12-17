@@ -1301,17 +1301,7 @@ pub(crate) async fn rpc_request(
 
             let mut rules = load_folder_sync_rules_records();
             if let Some(rule) = rules.iter_mut().find(|rule| rule.id == id) {
-                let mut rule_value = serde_json::to_value(rule.clone())
-                    .map_err(|err| format!("Failed to serialize stored rule: {err}"))?;
-                let Some(rule_obj) = rule_value.as_object_mut() else {
-                    return Err("Invalid stored rule format".to_string());
-                };
-                for (key, value) in update {
-                    rule_obj.insert(key, value);
-                }
-                let updated_rule = serde_json::from_value::<FolderSyncRuleRecord>(rule_value)
-                    .map_err(|err| format!("Invalid folder sync update: {err}"))?;
-                let forget_records = folder_sync_edit_forgets_records(rule, &updated_rule);
+                let (updated_rule, forget_records) = apply_folder_sync_rule_update(rule, update)?;
                 *rule = updated_rule.clone();
 
                 // Stop first: a pass that is still running sees its cancel flag
