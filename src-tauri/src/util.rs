@@ -136,9 +136,10 @@ pub(crate) fn scan_local_directory_reporting_gaps(
                     .and_then(|path| path.strip_prefix(local_path).ok())
                     .map(normalize_slashes)
                     .unwrap_or_default();
-                if relative.is_empty() || !is_excluded_path(&relative, exclude_patterns) {
-                    scan.unreadable.push(relative);
-                }
+                // Never filtered by the exclude patterns: they match a path or
+                // its last segment, so an excluded folder's name says nothing
+                // about the files under it. The planner skips excluded paths.
+                scan.unreadable.push(relative);
                 continue;
             }
         };

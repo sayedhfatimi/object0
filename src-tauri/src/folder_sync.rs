@@ -584,7 +584,8 @@ pub(crate) fn start_folder_sync_rule(app: &AppHandle, rule_id: &str) -> Result<(
 
     if rule.direction != SyncDirection::RemoteToLocal {
         let local_watch_path = expand_user_path(&rule.local_path);
-        let has_known_records = !load_folder_sync_file_records(&rule.id).is_empty();
+        let has_known_records =
+            rule_has_guarded_records(&rule, &load_folder_sync_file_records(&rule.id));
         let mut reported = false;
         if should_create_local_root(rule.direction, &local_watch_path, has_known_records) {
             if let Err(err) = fs::create_dir_all(&local_watch_path) {
@@ -970,10 +971,7 @@ pub(crate) fn scan_local_root_for_rule(
     known_records: &[FolderSyncFileRecord],
 ) -> Result<LocalScan, String> {
     let local_root = expand_user_path(&rule.local_path);
-    let guarded = rule.direction != SyncDirection::RemoteToLocal
-        && known_records
-            .iter()
-            .any(|known| !is_excluded_path(&known.relative_path, &rule.exclude_patterns));
+    let guarded = rule_has_guarded_records(rule, known_records);
     if guarded {
         if let Some(problem) = local_root_problem(&local_root) {
             return Err(problem);
@@ -981,23 +979,53 @@ pub(crate) fn scan_local_root_for_rule(
     }
     let scan = scan_local_directory_reporting_gaps(&local_root, &rule.exclude_patterns);
     if guarded && scan.files.is_empty() {
-        return Err(format!(
-            "Local folder is empty: {}. Sync resumes when files are back.",
-            local_root.display()
-        ));
+        let unopened = scan.unreadable.iter().filter(|gap| !gap.is_empty()).count();
+        return Err(match (scan.unreadable.is_empty(), unopened) {
+            (true, _) => format!(
+                "Local folder is empty: {}. Sync resumes when files are back.",
+                local_root.display()
+            ),
+            (false, 0) => format!(
+                "Local folder can't be read: {}. Sync resumes when it can be read.",
+                local_root.display()
+            ),
+            (false, count) => format!(
+                "Local folder can't be read: {} ({count} {} in it couldn't be opened). \
+                 Sync resumes when it can be read.",
+                local_root.display(),
+                if count == 1 { "folder" } else { "folders" }
+            ),
+        });
     }
     Ok(scan)
 }
 
+/// Whether a rule could delete remote copies of files it has synced: it
+/// syncs local changes, and some of its records aren't excluded. Only such a
+/// rule is guarded against a missing or empty folder, and only for such a
+/// rule does starting it leave a missing folder alone.
+pub(crate) fn rule_has_guarded_records(
+    rule: &FolderSyncRuleRecord,
+    known_records: &[FolderSyncFileRecord],
+) -> bool {
+    rule.direction != SyncDirection::RemoteToLocal
+        && known_records
+            .iter()
+            .any(|known| !is_excluded_path(&known.relative_path, &rule.exclude_patterns))
+}
+
+/// Whether `path` is `gap` or lies under it; "" is the whole folder.
+fn path_under(path: &str, gap: &str) -> bool {
+    gap.is_empty()
+        || path == gap
+        || path
+            .strip_prefix(gap)
+            .is_some_and(|rest| rest.starts_with('/'))
+}
+
 /// Whether `path` lies in a part of the local folder the scan couldn't read.
 fn under_unreadable(path: &str, unreadable: &[String]) -> bool {
-    unreadable.iter().any(|gap| {
-        gap.is_empty()
-            || path == gap
-            || path
-                .strip_prefix(gap.as_str())
-                .is_some_and(|rest| rest.starts_with('/'))
-    })
+    unreadable.iter().any(|gap| path_under(path, gap))
 }
 
 /// What a sync pass will do, and the remote deletes it held back because
@@ -1009,20 +1037,42 @@ pub(crate) struct PlannedFolderSync {
 }
 
 /// The rule's error line for held-back deletes, or `None` when there were none.
+/// Names only the folders that held a delete back, and stays short: it is
+/// kept as the rule's last error.
 pub(crate) fn held_back_message(held_back: &[String], unreadable: &[String]) -> Option<String> {
+    const LISTED: usize = 5;
+    const NAME_CHARS: usize = 50;
     if held_back.is_empty() {
         return None;
     }
     let count = held_back.len();
     let files = if count == 1 { "file" } else { "files" };
-    if unreadable.iter().any(String::is_empty) {
+    let holding: Vec<&String> = unreadable
+        .iter()
+        .filter(|gap| held_back.iter().any(|path| path_under(path, gap)))
+        .collect();
+    if holding.is_empty() || holding.iter().any(|gap| gap.is_empty()) {
         return Some(format!(
             "Kept {count} {files} in the bucket because the local folder couldn't be read."
         ));
     }
+    let names: Vec<String> = holding
+        .iter()
+        .take(LISTED)
+        .map(|gap| {
+            if gap.chars().count() > NAME_CHARS {
+                format!("{}…", gap.chars().take(NAME_CHARS).collect::<String>())
+            } else {
+                gap.to_string()
+            }
+        })
+        .collect();
+    let mut list = names.join(", ");
+    if holding.len() > LISTED {
+        list = format!("{list} and {} more", holding.len() - LISTED);
+    }
     Some(format!(
-        "Kept {count} {files} in the bucket because these local folders couldn't be read: {}.",
-        unreadable.join(", ")
+        "Kept {count} {files} in the bucket because these local folders couldn't be read: {list}."
     ))
 }
 
@@ -1625,8 +1675,8 @@ mod tests {
     }
 
     #[test]
-    fn the_held_back_message_names_the_folders() {
-        assert_eq!(held_back_message(&[], &[]), None);
+    fn the_held_back_message_names_only_the_folders_that_held_deletes() {
+        assert_eq!(held_back_message(&[], &["lost+found".into()]), None);
         assert_eq!(
             held_back_message(
                 &["locked/b.txt".into(), "locked/c.txt".into()],
@@ -1635,13 +1685,29 @@ mod tests {
             .as_deref(),
             Some(
                 "Kept 2 files in the bucket because these local folders couldn't be read: \
-                 locked, lost+found."
+                 locked."
             )
         );
         assert_eq!(
             held_back_message(&["a.txt".into()], &[String::new()]).as_deref(),
             Some("Kept 1 file in the bucket because the local folder couldn't be read.")
         );
+    }
+
+    #[test]
+    fn the_held_back_message_stays_short() {
+        let gaps: Vec<String> = (0..40).map(|i| format!("folder-{i:02}")).collect();
+        let held: Vec<String> = gaps.iter().map(|gap| format!("{gap}/x.txt")).collect();
+        let message = held_back_message(&held, &gaps).unwrap();
+        assert_eq!(
+            message,
+            "Kept 40 files in the bucket because these local folders couldn't be read: \
+             folder-00, folder-01, folder-02, folder-03, folder-04 and 35 more."
+        );
+        let long = "x".repeat(500);
+        let message =
+            held_back_message(&[format!("{long}/a.txt")], std::slice::from_ref(&long)).unwrap();
+        assert!(message.chars().count() <= 400, "{}", message.len());
     }
 
     #[test]
@@ -1679,5 +1745,77 @@ mod tests {
         let failed = folder_sync_pass_result(&errors, 1, None);
         assert_eq!(failed.status, "error");
         assert_eq!(failed.event.as_deref(), Some("Upload a.txt: boom"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn an_unreadable_folder_matching_an_exclude_still_holds_back_its_deletes() {
+        use std::os::unix::fs::PermissionsExt;
+        let root = TempRoot::new("excluded-gap");
+        fs::write(root.0.join("keep.txt"), b"1").unwrap();
+        fs::create_dir_all(root.0.join("Archive")).unwrap();
+        fs::write(root.0.join("Archive/x.txt"), b"22").unwrap();
+        let mut rule = rule(&root.0, SyncDirection::Bidirectional);
+        // Matches the folder by name, not the files inside it.
+        rule.exclude_patterns = vec!["Archive".into()];
+        let records = vec![
+            known("keep.txt", &file("keep.txt", 1)),
+            known("Archive/x.txt", &file("Archive/x.txt", 2)),
+        ];
+        let remotes = vec![remote("keep.txt", 1), remote("Archive/x.txt", 2)];
+
+        fs::set_permissions(root.0.join("Archive"), fs::Permissions::from_mode(0o000)).unwrap();
+        let readable_anyway = fs::read_dir(root.0.join("Archive")).is_ok(); // running as root
+        let scan = scan_local_root_for_rule(&rule, &records);
+        fs::set_permissions(root.0.join("Archive"), fs::Permissions::from_mode(0o755)).unwrap();
+        if readable_anyway {
+            return;
+        }
+
+        let scan = scan.unwrap();
+        assert_eq!(scan.unreadable, ["Archive"]);
+        let plan = plan_folder_sync_diff(&rule, scan, remotes, &records);
+        assert!(deleted_remotely(&plan).is_empty());
+        assert_eq!(plan.held_back, ["Archive/x.txt"]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_folder_whose_files_all_sit_in_unreadable_folders_cant_be_read() {
+        use std::os::unix::fs::PermissionsExt;
+        let root = TempRoot::new("all-locked");
+        fs::create_dir_all(root.0.join("locked")).unwrap();
+        fs::write(root.0.join("locked/a.txt"), b"1").unwrap();
+        let records = vec![known("locked/a.txt", &file("locked/a.txt", 1))];
+        let rule = rule(&root.0, SyncDirection::Bidirectional);
+
+        fs::set_permissions(root.0.join("locked"), fs::Permissions::from_mode(0o000)).unwrap();
+        let readable_anyway = fs::read_dir(root.0.join("locked")).is_ok(); // running as root
+        let result = scan_local_root_for_rule(&rule, &records);
+        fs::set_permissions(root.0.join("locked"), fs::Permissions::from_mode(0o755)).unwrap();
+        if readable_anyway {
+            return;
+        }
+
+        assert_eq!(
+            result.unwrap_err(),
+            format!(
+                "Local folder can't be read: {} (1 folder in it couldn't be opened). \
+                 Sync resumes when it can be read.",
+                root.0.display()
+            )
+        );
+    }
+
+    #[test]
+    fn start_and_scan_count_records_the_same_way() {
+        let (records, _) = synced_pair();
+        let mut rule = rule(Path::new("/unused"), SyncDirection::Bidirectional);
+        assert!(rule_has_guarded_records(&rule, &records));
+        assert!(!rule_has_guarded_records(&rule, &[]));
+        rule.exclude_patterns = vec!["*.txt".into()];
+        assert!(!rule_has_guarded_records(&rule, &records));
+        let r2l = self::rule(Path::new("/unused"), SyncDirection::RemoteToLocal);
+        assert!(!rule_has_guarded_records(&r2l, &records));
     }
 }
