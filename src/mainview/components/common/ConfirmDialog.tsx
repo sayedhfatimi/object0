@@ -1,13 +1,5 @@
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { Button } from "@/components/app/Button";
+import { ModalDialog } from "@/components/app/Overlay";
 
 interface ConfirmDialogProps {
   open: boolean;
@@ -19,6 +11,10 @@ interface ConfirmDialogProps {
   destructive?: boolean;
 }
 
+/**
+ * An alert dialog: Escape cancels, a click outside doesn't (as the Base UI
+ * alert dialog behaved).
+ */
 export function ConfirmDialog({
   open,
   onClose,
@@ -28,28 +24,33 @@ export function ConfirmDialog({
   confirmLabel = "Confirm",
   destructive = false,
 }: ConfirmDialogProps) {
-  const isDestructive = destructive;
-
   return (
-    <AlertDialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{title}</AlertDialogTitle>
-          <AlertDialogDescription>{message}</AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel onClick={onClose}>Cancel</AlertDialogCancel>
-          <AlertDialogAction
-            variant={isDestructive ? "destructive" : "default"}
+    <ModalDialog
+      open={open}
+      onClose={onClose}
+      title={title}
+      role="alertdialog"
+      isDismissable={false}
+      showCloseButton={false}
+      widthClass="max-w-sm"
+      footer={
+        <>
+          <Button variant="outline" autoFocus onClick={onClose}>
+            Cancel
+          </Button>
+          <Button
+            variant={destructive ? "destructive" : "default"}
             onClick={() => {
               onConfirm();
               onClose();
             }}
           >
             {confirmLabel}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+          </Button>
+        </>
+      }
+    >
+      <p className="text-sm text-tertiary">{message}</p>
+    </ModalDialog>
   );
 }

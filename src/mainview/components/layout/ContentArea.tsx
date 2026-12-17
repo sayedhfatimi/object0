@@ -57,7 +57,7 @@ export function ContentArea() {
     return (
       <div className="flex-1 overflow-auto">
         <EmptyState
-          icon={<IconCloud className="size-12" />}
+          icon={<IconCloud />}
           title="Welcome to object0"
           description="Select or add a profile from the sidebar to get started."
           hint="Profiles store your S3 credentials securely in your system keychain."
@@ -70,7 +70,7 @@ export function ContentArea() {
     return (
       <div className="flex-1 overflow-auto">
         <EmptyState
-          icon={<IconBoxOpen className="size-12" />}
+          icon={<IconBoxOpen />}
           title="No bucket selected"
           description="Choose a bucket from the sidebar to browse its contents."
           hint="Tip: Star your favorite buckets for quick access."

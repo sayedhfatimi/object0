@@ -1,6 +1,6 @@
 import type { ErrorInfo, ReactNode } from "react";
 import { Component } from "react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/app/Button";
 import { IconArrowsRotate, IconBug } from "@/lib/icons";
 
 interface Props {
