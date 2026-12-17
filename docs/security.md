@@ -65,4 +65,4 @@ A share link is a presigned URL: anyone who has it can download that one file un
 
 ## Updates
 
-Updates are downloaded from the project's GitHub releases and checked against a signing key built into the app before they are installed. See [Updates](updates.md).
+Updates are downloaded from the project's GitHub releases and checked against a signing key built into the app before they are installed. A release build always uses that key and address: the environment variables that replace them for testing work only in debug builds, and the app's window has no direct access to the updater plugin: it can only ask object0, which applies the rules on that page. See [Updates](updates.md#the-signing-key-and-update-address).

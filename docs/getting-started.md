@@ -12,7 +12,7 @@ Every release is on the [Releases page](https://github.com/sayedhfatimi/object0/
 | Linux (`x64`) | `.deb`, `.rpm` | `.AppImage`, and a bare binary |
 | Windows (`x64`) | `.exe` (NSIS) and `.msi` | a bare `.exe` |
 
-Which one you pick decides how object0 updates: see [Updates](updates.md). In short, the `.dmg`, the Windows installers and the AppImage update themselves; `.deb`, `.rpm` and the AUR package leave updates to your package manager.
+Which one you pick decides how object0 updates: see [Updates](updates.md). In short, the `.dmg` (once object0 is in Applications), the Windows installers and the AppImage update themselves; `.deb`, `.rpm` and the AUR package leave updates to your package manager; the bare binaries tell you when a new version is out, and you download it yourself.
 
 ### macOS
 
