@@ -550,7 +550,13 @@ mod download_name_tests {
         for &windows in modes {
             for key in HOSTILE_KEYS {
                 let destination = download_destination_for(&downloads, key, windows);
-                if destination.parent() != Some(downloads.as_path()) {
+                // `parent()` alone would accept `Downloads/..`, so also require
+                // the last component to be a plain name.
+                let plain_last = matches!(
+                    destination.components().next_back(),
+                    Some(std::path::Component::Normal(_))
+                );
+                if !plain_last || destination.parent() != Some(downloads.as_path()) {
                     failures.push(format!("{key:?} -> {}", destination.display()));
                     continue;
                 }
