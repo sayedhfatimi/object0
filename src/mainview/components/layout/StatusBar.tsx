@@ -1,3 +1,4 @@
+import type { UpdateMode } from "@shared/rpc-schema";
 import { useCallback, useEffect, useState } from "react";
 import { useOnlineStatus } from "@/hooks";
 import { formatBytes, formatSpeed } from "@/lib/formatters";
@@ -14,6 +15,7 @@ import {
   IconWifi,
 } from "@/lib/icons";
 import { onEvent, rpcCall } from "@/lib/rpc-client";
+import { updateNotice } from "@/lib/updateNotice";
 import {
   useBucketStore,
   useFolderSyncStore,
@@ -50,9 +52,7 @@ export function StatusBar() {
   const [updateVersion, setUpdateVersion] = useState<string | null>(null);
   const [updateAvailable, setUpdateAvailable] = useState(false);
   const [updateReady, setUpdateReady] = useState(false);
-  const [updateMode, setUpdateMode] = useState<
-    "selfUpdate" | "packageManager" | "unavailable" | null
-  >(null);
+  const [updateMode, setUpdateMode] = useState<UpdateMode | null>(null);
   const [applying, setApplying] = useState(false);
 
   useEffect(() => {
@@ -64,12 +64,9 @@ export function StatusBar() {
     });
   }, []);
 
-  // A package-manager install only hears that a version exists; the package
-  // manager installs it, so there is no apply action.
-  const packageManagerNotice =
-    updateMode === "packageManager" && updateAvailable && updateVersion
-      ? `object0 v${updateVersion} is available. This copy was installed with a package manager, so update it there (on Arch, object0-bin from the AUR).`
-      : null;
+  // A package-manager install or a standalone binary only hears that a
+  // version exists, so there is no apply action.
+  const notice = updateNotice(updateMode, updateAvailable, updateVersion);
 
   const handleApplyUpdate = useCallback(async () => {
     setApplying(true);
@@ -227,13 +224,13 @@ export function StatusBar() {
             {applying ? "Updating…" : `Update to v${updateVersion}`}
           </button>
         )}
-        {packageManagerNotice && (
+        {notice && (
           <span
             className="max-w-[60vw] truncate text-info"
             role="status"
-            title={packageManagerNotice}
+            title={notice}
           >
-            {packageManagerNotice}
+            {notice}
           </span>
         )}
       </div>

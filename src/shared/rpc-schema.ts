@@ -241,7 +241,7 @@ export interface RPCSchema {
       updateAvailable: boolean;
       updateReady: boolean;
       error: string;
-      mode: "selfUpdate" | "packageManager" | "unavailable";
+      mode: UpdateMode;
     };
   };
   "updater:download": { req: undefined; res: { success: boolean } };
@@ -273,6 +273,17 @@ export interface RPCSchema {
 }
 
 // ── Event types (Bun → Webview push) ──
+/**
+ * How this copy of object0 gets updated: it updates itself, its package
+ * manager updates it, it has no updates (dev and unknown builds), or the user
+ * downloads the new version (a macOS binary outside an app bundle).
+ */
+export type UpdateMode =
+  | "selfUpdate"
+  | "packageManager"
+  | "unavailable"
+  | "manual";
+
 export interface RPCEvents {
   "job:progress": ProgressEvent;
   "job:complete": JobCompleteEvent;
@@ -280,7 +291,7 @@ export interface RPCEvents {
     version: string;
     updateAvailable: boolean;
     updateReady: boolean;
-    mode: "selfUpdate" | "packageManager" | "unavailable";
+    mode: UpdateMode;
   };
   "folder-sync:status": FolderSyncStatusEvent;
   "folder-sync:conflict": FolderSyncConflictEvent;

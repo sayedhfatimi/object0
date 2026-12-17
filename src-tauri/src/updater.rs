@@ -7,6 +7,7 @@ use tauri::utils::config::BundleType;
 const PACKAGE_MANAGER_UPDATE_REFUSAL: &str =
     "This copy of object0 is managed by your package manager. Update it there.";
 const UNAVAILABLE_UPDATE_REFUSAL: &str = "Updates aren't available for this build of object0.";
+const MANUAL_UPDATE_REFUSAL: &str = "This copy of object0 can't update itself. Download the new version from https://github.com/sayedhfatimi/object0/releases.";
 
 /// How this copy of object0 gets updated.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -20,22 +21,71 @@ pub(crate) enum UpdateMode {
     /// No update channel (dev builds, unknown bundles): the update server is
     /// never contacted.
     Unavailable,
+    /// A standalone binary that can't safely replace itself (macOS outside an
+    /// app bundle): only tell the user a version exists, to download by hand.
+    Manual,
 }
 
-/// Decides the update mode from the OS and how the binary was bundled.
-pub(crate) fn update_mode(os: &str, bundle: Option<BundleType>) -> UpdateMode {
+/// Decides the update mode from the OS, how the binary was bundled, whether
+/// it runs from inside a macOS app bundle, and whether it is a debug build.
+///
+/// On macOS the updater plugin replaces the `.app` around the executable when
+/// it sits in `<name>.app/Contents/MacOS`, and otherwise replaces the
+/// executable's own folder, so only an app bundle may update itself there.
+pub(crate) fn update_mode(
+    os: &str,
+    bundle: Option<BundleType>,
+    in_macos_app_bundle: bool,
+    debug_build: bool,
+) -> UpdateMode {
     match (os, bundle) {
         ("linux", Some(BundleType::AppImage)) => UpdateMode::SelfUpdate,
         ("linux", Some(BundleType::Deb | BundleType::Rpm)) => UpdateMode::PackageManager,
         ("windows", Some(BundleType::Nsis | BundleType::Msi)) => UpdateMode::SelfUpdate,
-        ("macos", _) => UpdateMode::SelfUpdate,
+        ("macos", _) if in_macos_app_bundle => UpdateMode::SelfUpdate,
+        ("macos", _) if debug_build => UpdateMode::Unavailable,
+        ("macos", _) => UpdateMode::Manual,
         _ => UpdateMode::Unavailable,
     }
 }
 
+/// Whether `executable` sits directly in `<name>.app/Contents/MacOS`, the
+/// only place the updater plugin installs a macOS update to the `.app` rather
+/// than to the executable's own folder. Looks at the path alone and never
+/// follows a link: pass the resolved path the plugin itself uses.
+pub(crate) fn is_macos_app_bundle_executable(executable: &Path) -> bool {
+    let Some(macos) = executable.parent() else {
+        return false;
+    };
+    let Some(contents) = macos.parent() else {
+        return false;
+    };
+    let Some(app) = contents.parent() else {
+        return false;
+    };
+    let named = |dir: &Path, name: &str| dir.file_name().and_then(|n| n.to_str()) == Some(name);
+    let is_app = app
+        .file_name()
+        .and_then(|n| n.to_str())
+        .and_then(|n| n.strip_suffix(".app"))
+        .is_some_and(|stem| !stem.is_empty());
+    named(macos, "MacOS") && named(contents, "Contents") && is_app
+}
+
 /// The update mode of the running binary.
 pub(crate) fn current_update_mode() -> UpdateMode {
-    update_mode(std::env::consts::OS, tauri::utils::platform::bundle_type())
+    // The same resolved path the updater plugin installs from; on macOS it is
+    // an error when the path holds a symlink, and then the plugin can't
+    // install either.
+    let in_macos_app_bundle = tauri::utils::platform::current_exe()
+        .map(|exe| is_macos_app_bundle_executable(&exe))
+        .unwrap_or(false);
+    update_mode(
+        std::env::consts::OS,
+        tauri::utils::platform::bundle_type(),
+        in_macos_app_bundle,
+        cfg!(debug_assertions),
+    )
 }
 
 /// Refuses anything that would download or install an update unless this copy
@@ -45,6 +95,7 @@ pub(crate) fn ensure_self_update(mode: UpdateMode) -> Result<(), String> {
         UpdateMode::SelfUpdate => Ok(()),
         UpdateMode::PackageManager => Err(PACKAGE_MANAGER_UPDATE_REFUSAL.to_string()),
         UpdateMode::Unavailable => Err(UNAVAILABLE_UPDATE_REFUSAL.to_string()),
+        UpdateMode::Manual => Err(MANUAL_UPDATE_REFUSAL.to_string()),
     }
 }
 
@@ -62,7 +113,7 @@ pub(crate) enum BackgroundUpdateAction {
 pub(crate) fn background_update_action(mode: UpdateMode) -> BackgroundUpdateAction {
     match mode {
         UpdateMode::SelfUpdate => BackgroundUpdateAction::Download,
-        UpdateMode::PackageManager => BackgroundUpdateAction::AnnounceOnly,
+        UpdateMode::PackageManager | UpdateMode::Manual => BackgroundUpdateAction::AnnounceOnly,
         UpdateMode::Unavailable => BackgroundUpdateAction::Skip,
     }
 }
@@ -271,7 +322,7 @@ pub(crate) async fn download_update_if_available(app: &AppHandle) -> Result<bool
 }
 
 /// Checks for an update without downloading it, and announces a new version
-/// as not ready to install. For copies the package manager updates.
+/// as not ready to install. For copies the package manager or the user updates.
 pub(crate) async fn announce_update_if_available(
     app: &AppHandle,
     mode: UpdateMode,
@@ -350,7 +401,7 @@ mod tests {
     #[test]
     fn linux_appimage_self_updates() {
         assert_eq!(
-            update_mode("linux", Some(BundleType::AppImage)),
+            update_mode("linux", Some(BundleType::AppImage), false, false),
             UpdateMode::SelfUpdate
         );
     }
@@ -359,7 +410,7 @@ mod tests {
     fn linux_packages_use_the_package_manager() {
         for bundle in [BundleType::Deb, BundleType::Rpm] {
             assert_eq!(
-                update_mode("linux", Some(bundle)),
+                update_mode("linux", Some(bundle), false, false),
                 UpdateMode::PackageManager
             );
         }
@@ -368,35 +419,202 @@ mod tests {
     #[test]
     fn windows_installers_self_update() {
         for bundle in [BundleType::Nsis, BundleType::Msi] {
-            assert_eq!(update_mode("windows", Some(bundle)), UpdateMode::SelfUpdate);
+            assert_eq!(
+                update_mode("windows", Some(bundle), false, false),
+                UpdateMode::SelfUpdate
+            );
+        }
+    }
+
+    const MACOS_BUNDLES: [Option<BundleType>; 3] =
+        [Some(BundleType::App), Some(BundleType::Dmg), None];
+
+    #[test]
+    fn macos_app_bundle_self_updates() {
+        for bundle in MACOS_BUNDLES {
+            for debug_build in [false, true] {
+                assert_eq!(
+                    update_mode("macos", bundle.clone(), true, debug_build),
+                    UpdateMode::SelfUpdate
+                );
+            }
         }
     }
 
     #[test]
-    fn macos_self_updates() {
-        for bundle in [Some(BundleType::App), Some(BundleType::Dmg), None] {
-            assert_eq!(update_mode("macos", bundle), UpdateMode::SelfUpdate);
+    fn macos_standalone_release_binary_is_manual() {
+        for bundle in MACOS_BUNDLES {
+            assert_eq!(
+                update_mode("macos", bundle, false, false),
+                UpdateMode::Manual
+            );
         }
+    }
+
+    #[test]
+    fn macos_dev_run_is_unavailable() {
+        for bundle in MACOS_BUNDLES {
+            assert_eq!(
+                update_mode("macos", bundle, false, true),
+                UpdateMode::Unavailable
+            );
+        }
+    }
+
+    #[test]
+    fn the_app_bundle_flag_only_matters_on_macos() {
+        assert_eq!(
+            update_mode("linux", None, true, false),
+            UpdateMode::Unavailable
+        );
+        assert_eq!(
+            update_mode("linux", Some(BundleType::Deb), true, false),
+            UpdateMode::PackageManager
+        );
+        assert_eq!(
+            update_mode("windows", Some(BundleType::Nsis), false, true),
+            UpdateMode::SelfUpdate
+        );
+    }
+
+    fn in_app_bundle(path: &str) -> bool {
+        is_macos_app_bundle_executable(Path::new(path))
+    }
+
+    #[test]
+    fn an_executable_in_contents_macos_of_an_app_is_in_a_bundle() {
+        assert!(in_app_bundle(
+            "/Applications/object0.app/Contents/MacOS/object0"
+        ));
+        assert!(in_app_bundle(
+            "/Users/me/Downloads/object0 copy.app/Contents/MacOS/object0"
+        ));
+    }
+
+    #[test]
+    fn a_standalone_binary_is_not_in_a_bundle() {
+        assert!(!in_app_bundle("/Users/me/Downloads/object0"));
+        assert!(!in_app_bundle("/usr/local/bin/object0"));
+        assert!(!in_app_bundle("object0"));
+        assert!(!in_app_bundle("/"));
+    }
+
+    #[test]
+    fn a_dev_run_is_not_in_a_bundle() {
+        assert!(!in_app_bundle(
+            "/Users/me/Projects/object0/src-tauri/target/debug/object0"
+        ));
+        assert!(!in_app_bundle(
+            "/Users/me/Projects/object0/src-tauri/target/aarch64-apple-darwin/release/object0"
+        ));
+    }
+
+    #[test]
+    fn an_app_only_in_an_ancestor_name_is_not_a_bundle() {
+        // The plugin would replace the executable's own folder in each case.
+        assert!(!in_app_bundle("/Users/me/Tools.app/object0"));
+        assert!(!in_app_bundle("/Users/me/Tools.app/bin/object0"));
+        assert!(!in_app_bundle("/Users/me/object0.app/Contents/object0"));
+        assert!(!in_app_bundle(
+            "/Users/me/object0.app/Contents/Resources/object0"
+        ));
+        assert!(!in_app_bundle(
+            "/Users/me/object0.app/Contents/MacOS/bin/object0"
+        ));
+        assert!(!in_app_bundle(
+            "/Users/me/Apps.app/x/Contents/MacOS/object0"
+        ));
+        assert!(!in_app_bundle("/Contents/MacOS/object0"));
+    }
+
+    #[test]
+    fn the_bundle_layout_must_match_exactly() {
+        // The plugin matches "Contents/MacOS" case-sensitively.
+        assert!(!in_app_bundle(
+            "/Applications/object0.app/contents/macos/object0"
+        ));
+        assert!(!in_app_bundle(
+            "/Applications/object0.APP/Contents/MacOS/object0"
+        ));
+        assert!(!in_app_bundle("/Applications/.app/Contents/MacOS/object0"));
+        assert!(!in_app_bundle(
+            "/Applications/object0.app.d/Contents/MacOS/object0"
+        ));
+    }
+
+    // The caller passes tauri's `current_exe()`, which resolves links (and on
+    // macOS refuses any) just as the updater plugin does; the check itself
+    // never follows a link.
+    #[cfg(unix)]
+    #[test]
+    fn a_symlink_into_a_bundle_counts_only_once_resolved() {
+        let root = std::env::temp_dir().join(format!(
+            "object0-updater-symlink-test-{}",
+            std::process::id()
+        ));
+        let macos = root.join("object0.app/Contents/MacOS");
+        std::fs::create_dir_all(&macos).unwrap();
+        let exe = macos.join("object0");
+        std::fs::write(&exe, b"").unwrap();
+        let bin = root.join("bin");
+        std::fs::create_dir_all(&bin).unwrap();
+        let link = bin.join("object0");
+        std::os::unix::fs::symlink(&exe, &link).unwrap();
+
+        let link_in_bundle = is_macos_app_bundle_executable(&link);
+        let resolved_in_bundle = is_macos_app_bundle_executable(&link.canonicalize().unwrap());
+        std::fs::remove_dir_all(&root).unwrap();
+
+        assert!(!link_in_bundle);
+        assert!(resolved_in_bundle);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_symlink_out_of_a_bundle_is_judged_by_its_target() {
+        let root = std::env::temp_dir().join(format!(
+            "object0-updater-symlink-out-test-{}",
+            std::process::id()
+        ));
+        let macos = root.join("object0.app/Contents/MacOS");
+        std::fs::create_dir_all(&macos).unwrap();
+        let downloads = root.join("Downloads");
+        std::fs::create_dir_all(&downloads).unwrap();
+        let exe = downloads.join("object0");
+        std::fs::write(&exe, b"").unwrap();
+        let link = macos.join("object0");
+        std::os::unix::fs::symlink(&exe, &link).unwrap();
+
+        let resolved_in_bundle = is_macos_app_bundle_executable(&link.canonicalize().unwrap());
+        std::fs::remove_dir_all(&root).unwrap();
+
+        assert!(!resolved_in_bundle);
     }
 
     #[test]
     fn unknown_bundle_is_unavailable() {
-        assert_eq!(update_mode("linux", None), UpdateMode::Unavailable);
-        assert_eq!(update_mode("windows", None), UpdateMode::Unavailable);
+        assert_eq!(
+            update_mode("linux", None, false, false),
+            UpdateMode::Unavailable
+        );
+        assert_eq!(
+            update_mode("windows", None, false, false),
+            UpdateMode::Unavailable
+        );
     }
 
     #[test]
     fn mismatched_bundle_for_the_os_is_unavailable() {
         assert_eq!(
-            update_mode("linux", Some(BundleType::Msi)),
+            update_mode("linux", Some(BundleType::Msi), false, false),
             UpdateMode::Unavailable
         );
         assert_eq!(
-            update_mode("windows", Some(BundleType::Deb)),
+            update_mode("windows", Some(BundleType::Deb), false, false),
             UpdateMode::Unavailable
         );
         assert_eq!(
-            update_mode("freebsd", Some(BundleType::AppImage)),
+            update_mode("freebsd", Some(BundleType::AppImage), false, false),
             UpdateMode::Unavailable
         );
     }
@@ -415,6 +633,10 @@ mod tests {
             serde_json::to_value(UpdateMode::Unavailable).unwrap(),
             json!("unavailable")
         );
+        assert_eq!(
+            serde_json::to_value(UpdateMode::Manual).unwrap(),
+            json!("manual")
+        );
     }
 
     #[test]
@@ -430,6 +652,24 @@ mod tests {
         assert_eq!(
             background_update_action(UpdateMode::Unavailable),
             BackgroundUpdateAction::Skip
+        );
+        assert_eq!(
+            background_update_action(UpdateMode::Manual),
+            BackgroundUpdateAction::AnnounceOnly
+        );
+    }
+
+    #[test]
+    fn manual_event_announces_without_ready() {
+        let payload = update_available_payload("2.0.0", true, true, UpdateMode::Manual);
+        assert_eq!(
+            serde_json::to_value(payload).unwrap(),
+            json!({
+                "version": "2.0.0",
+                "updateAvailable": true,
+                "updateReady": false,
+                "mode": "manual"
+            })
         );
     }
 
@@ -463,7 +703,11 @@ mod tests {
 
     #[test]
     fn check_response_is_never_ready_unless_self_update() {
-        for mode in [UpdateMode::PackageManager, UpdateMode::Unavailable] {
+        for mode in [
+            UpdateMode::PackageManager,
+            UpdateMode::Unavailable,
+            UpdateMode::Manual,
+        ] {
             let response = updater_check_response(mode, "2.0.0".into(), true, true, String::new());
             assert_eq!(response["updateReady"], json!(false));
             assert_eq!(response["updateAvailable"], json!(true));
@@ -544,6 +788,14 @@ mod tests {
         assert_eq!(
             ensure_self_update(UpdateMode::Unavailable),
             Err("Updates aren't available for this build of object0.".to_string())
+        );
+    }
+
+    #[test]
+    fn manual_mode_is_refused_by_the_guard() {
+        assert_eq!(
+            ensure_self_update(UpdateMode::Manual),
+            Err("This copy of object0 can't update itself. Download the new version from https://github.com/sayedhfatimi/object0/releases.".to_string())
         );
     }
 }
