@@ -92,12 +92,10 @@ export function ObjectContextMenu({ menu, onRename }: ObjectContextMenuProps) {
         toast.info(`Downloading ${savedAs}`);
       }
     } catch (err: unknown) {
-      if (
-        err instanceof Error &&
-        err.message === "No destination folder selected"
-      )
-        return;
-      toast.error(err instanceof Error ? err.message : "Unknown error");
+      // Tauri rejects with the raw error string, not an Error instance.
+      const message = err instanceof Error ? err.message : String(err);
+      if (message === "No destination folder selected") return;
+      toast.error(message);
     }
   };
 

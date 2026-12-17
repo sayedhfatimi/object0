@@ -164,9 +164,14 @@ pub(crate) fn download_destination_for(downloads_dir: &Path, key: &str, windows:
 
 /// The path a file inside a folder download is written under, relative to the
 /// download's folder. The relative path must pass [`sanitize_relative_path`]
-/// (no `..`, no root, no `\\`), or the file is skipped (`None`); then every
+/// (no `..`, no root, no `\\`) and not be a folder marker (ending in `/`), or
+/// the file is skipped (`None`); then every
 /// segment goes through [`safe_download_file_name_for`].
 pub(crate) fn safe_download_relative_path_for(relative: &str, windows: bool) -> Option<PathBuf> {
+    // A key ending in `/` marks an empty folder; it is not a file to write.
+    if relative.ends_with('/') {
+        return None;
+    }
     let checked = sanitize_relative_path(relative)?;
     let mut safe = PathBuf::new();
     for component in checked.components() {
@@ -834,6 +839,16 @@ mod folder_download_tests {
     fn control_characters_become_underscores_on_every_os() {
         assert_eq!(rel("a\nb/c\u{0}d", UNIX).as_deref(), Some("a_b/c_d"));
         assert_eq!(rel("a\nb/c\u{0}d", WINDOWS).as_deref(), Some("a_b/c_d"));
+    }
+
+    #[test]
+    fn folder_markers_are_skipped() {
+        // `photos/sub/` is S3's marker for an empty folder, not a file: writing
+        // it would leave an empty file `sub` where the folder `sub/` belongs.
+        for relative in ["sub/", "photos/sub/", "a/b/c/"] {
+            assert_eq!(rel(relative, UNIX), None, "{relative:?}");
+            assert_eq!(rel(relative, WINDOWS), None, "{relative:?}");
+        }
     }
 
     #[test]
