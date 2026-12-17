@@ -3,8 +3,8 @@ import type {
   FolderSyncRuleStatus,
   FolderSyncState,
 } from "@shared/folder-sync.types";
-import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
+import { Button } from "@/components/app/Button";
+import { Progress } from "@/components/app/Progress";
 import { formatBytes } from "@/lib/formatters";
 import {
   IconArrowDown,
@@ -226,6 +226,7 @@ export function SyncRuleCard({
                   : 0
               }
               className="h-1"
+              aria-label="Sync progress"
             />
             {state?.currentFile && (
               <div
