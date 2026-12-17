@@ -38,7 +38,9 @@ function isThemeMode(value: unknown): value is Theme {
  * Anything else is dark, as in v1.5.0.
  */
 function migrateTheme(old: unknown): Theme {
-  return old === "light-nord" || old === "light" ? "light" : "dark";
+  // A valid mode stays as it is (e.g. a later version's "system").
+  if (isThemeMode(old)) return old;
+  return old === "light-nord" ? "light" : "dark";
 }
 
 function readColorTheme(value: unknown): ColorThemeId {
