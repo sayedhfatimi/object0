@@ -120,3 +120,60 @@ describe("release.yml: Create or update GitHub release", () => {
     expect(outputs.release_id).toBeUndefined();
   });
 });
+
+// The rebuild workflow must build the tag's own commit, never the branch it
+// was started from. check-feed alone keeps the workflow's own checkout, so it
+// runs the current feed guard even when rebuilding an old tag.
+describe("tauri-publish.yml checkouts", () => {
+  const rebuild = readFileSync(
+    path.join(import.meta.dirname, "../../.github/workflows/tauri-publish.yml"),
+    "utf8",
+  );
+
+  function checkoutsByJob(): Array<{ job: string; ref: string | null }> {
+    const lines = rebuild.split("\n");
+    const found: Array<{ job: string; ref: string | null }> = [];
+    let job = "";
+    lines.forEach((line, i) => {
+      const jobMatch = /^ {2}([\w-]+):\s*$/.exec(line);
+      if (jobMatch) job = jobMatch[1];
+      if (!/uses:\s*actions\/checkout@/.test(line)) return;
+      const indent = line.search(/\S/);
+      let ref: string | null = null;
+      for (const next of lines.slice(i + 1)) {
+        if (next.trim() !== "" && next.search(/\S/) < indent) break;
+        if (/^\s*-\s/.test(next)) break;
+        const refMatch = /^\s*ref:\s*(.+?)\s*$/.exec(next);
+        if (refMatch) ref = refMatch[1];
+      }
+      found.push({ job, ref });
+    });
+    return found;
+  }
+
+  it("builds and publishes from the tag's own commit", () => {
+    const checkouts = checkoutsByJob();
+    const building = checkouts.filter((c) => c.job !== "check-feed");
+    expect(building.map((c) => c.job)).toEqual([
+      "publish-tauri",
+      "publish-standalone-binaries",
+    ]);
+    for (const checkout of building) {
+      expect(checkout.ref, checkout.job).toBe("refs/tags/${{ inputs.tag }}");
+    }
+  });
+
+  it("keeps check-feed on the workflow's own guard", () => {
+    expect(checkoutsByJob().filter((c) => c.job === "check-feed")).toEqual([
+      { job: "check-feed", ref: null },
+    ]);
+  });
+
+  it("checks the tag exists before anything builds", () => {
+    for (const job of ["publish-tauri"]) {
+      const block = rebuild.slice(rebuild.indexOf(`\n  ${job}:`));
+      expect(block).toMatch(/needs:\s*check-tag/);
+    }
+    expect(rebuild).toContain("\n  check-tag:");
+  });
+});
