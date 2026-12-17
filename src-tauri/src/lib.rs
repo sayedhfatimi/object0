@@ -456,6 +456,7 @@ struct UpdateAvailableEventPayload {
     version: String,
     update_available: bool,
     update_ready: bool,
+    mode: UpdateMode,
 }
 
 #[derive(Clone, Debug, Serialize)]

@@ -241,6 +241,7 @@ export interface RPCSchema {
       updateAvailable: boolean;
       updateReady: boolean;
       error: string;
+      mode: "selfUpdate" | "packageManager" | "unavailable";
     };
   };
   "updater:download": { req: undefined; res: { success: boolean } };
@@ -272,6 +273,7 @@ export interface RPCEvents {
     version: string;
     updateAvailable: boolean;
     updateReady: boolean;
+    mode: "selfUpdate" | "packageManager" | "unavailable";
   };
   "folder-sync:status": FolderSyncStatusEvent;
   "folder-sync:conflict": FolderSyncConflictEvent;
