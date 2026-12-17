@@ -63,6 +63,10 @@ If you have lost both the passphrase and the recovery key, the vault can't be de
 
 A share link is a presigned URL: anyone who has it can download that one file until it expires, without your keys. See [Sharing](sharing.md). Send links only to people you mean to give the file to.
 
+## Downloads
+
+Object keys are bucket content, written by whoever can write to the bucket, so object0 never lets a key place a download outside the folder it belongs in. A single file always goes directly into your Downloads folder: the window asks only for the object, and object0 picks the folder and cleans the name. A folder download skips any file whose path would lead out of the folder you chose. See [Browsing and transfers](browsing-and-transfers.md#file-names).
+
 ## Updates
 
 Updates are downloaded from the project's GitHub releases and checked against a signing key built into the app before they are installed. A release build always uses that key and address: the environment variables that replace them for testing work only in debug builds, and the app's window has no direct access to the updater plugin: it can only ask object0, which applies the rules on that page. See [Updates](updates.md#the-signing-key-and-update-address).

@@ -38,6 +38,10 @@ This page collects common problems and what to do about them. If yours isn't her
 
 **A transfer seems stuck.** Open the [jobs panel](jobs.md) (`Ctrl+J`) to see its progress or error, and cancel it if needed. Jobs wait in a queue when the number running reaches **Concurrent Jobs**.
 
+**A download fails with "Couldn't find your Downloads folder".** object0 finds your home folder from `HOME`, or `USERPROFILE` when `HOME` isn't set, and neither is set to a full path. Set one of them, or use **Download as Archive**, which asks where to save. See [Browsing and transfers](browsing-and-transfers.md#downloading).
+
+**A downloaded file isn't named exactly like its key.** A download is named after the last part of its key only, and the name is cleaned: control characters become `_` (on Windows, so do characters Windows forbids in names), and on Windows a reserved name such as `CON` gets a leading `_`. See [Browsing and transfers](browsing-and-transfers.md#file-names).
+
 **A shared link downloads the file instead of showing it.** Files uploaded with object0 have no content type set, so browsers download them. See [Sharing](sharing.md#what-the-recipient-sees).
 
 **My share history is empty.** **Persist Share History** is off by default, and the history only records links while it is on. See [Sharing](sharing.md#share-history).
@@ -48,6 +52,12 @@ This page collects common problems and what to do about them. If yours isn't her
 
 **Live sync keeps reporting the same conflict.** With **Keep both**, nothing is copied for a file changed on both sides, and the conflict is reported on every pass. For a file the rule synced before, making the two copies identical doesn't end it; change the rule's conflict resolution to settle the file. See [Sync](sync.md#conflict-resolution).
 
+**A live sync rule says its local folder is missing, empty, not a folder or can't be read, or that none of its synced files are there.** A safeguard kept the rule from deleting the other side's copies of everything it synced. Reconnect the drive, or put the folder or the files back, and the rule resumes by itself; the error stays on its card until you restart object0. If you emptied it on purpose, see [Emptying a side on purpose](sync.md#safeguards).
+
+**A live sync rule says none of its synced files are in the bucket.** A bidirectional or download-only rule whose synced files were all deleted from the bucket waits until at least one of them is back there; a bidirectional rule doesn't upload your local copies again in the meantime. The message doesn't mention the other way out in this version: remove the rule and add it again. A bidirectional rule added again uploads the local files that aren't in the bucket. If the rule points at the wrong bucket or prefix, fix it in the rule instead: that makes the rule start afresh. See [Sync](sync.md#safeguards).
+
+**Live sync says it kept files in the bucket.** Some folders inside the rule's local folder couldn't be opened, often because of their permissions, so the bucket copies of their files are kept rather than deleted. The rest syncs. Make the folders readable, or exclude the files under them with a pattern such as `locked/*` (a pattern naming only the folder doesn't exclude its files).
+
 **Live sync stopped.** Rules run only while the vault is unlocked: locking the vault, or quitting from the tray, stops them; unlock to start them again. **Pause All Syncing** in the tray pauses them until **Resume All Syncing**. A rule paused from its own card stays off until you enable it again.
 
 **object0 is still running after I closed the window.** A live folder sync rule is running, so object0 stays in the tray to keep syncing. Use **Quit** in the tray menu to exit. See [Tray and window](tray-and-window.md#closing-the-window).
@@ -55,5 +65,7 @@ This page collects common problems and what to do about them. If yours isn't her
 ## Updates
 
 **There is no update button, only a notice.** This copy can't replace itself. If the notice mentions a package manager, it was installed from a `.deb` or `.rpm` (or the AUR), so update it there. Otherwise it is a bare binary, so download the new version yourself; or, on macOS, an app opened from its disk image or another disk, so move it to Applications and it updates itself. See [Updates](updates.md#copies-that-only-tell-you).
+
+**My Mac never offers 2.0.** No 1.x copy on macOS is offered an update. Download the 2.0 `.dmg` once and drag object0 into Applications; from then on it updates itself. See [Updates](updates.md#upgrading-from-1x-on-macos).
 
 **My copy never mentions updates.** Either it is up to date, or it is a development run, which doesn't check. On macOS, a copy started through a symlink never checks, and neither does a copy on any system whose location can't be resolved: start it from its real location, or download new versions from the [Releases page](https://github.com/sayedhfatimi/object0/releases) yourself. After unlocking, the update button or notice can take up to 30 minutes to appear; failed checks show nothing. See [Updates](updates.md#copies-that-never-check).
