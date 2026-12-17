@@ -275,8 +275,8 @@ export interface RPCSchema {
 // ── Event types (Bun → Webview push) ──
 /**
  * How this copy of object0 gets updated: it updates itself, its package
- * manager updates it, it has no updates (dev and unknown builds), or the user
- * downloads the new version (a macOS binary outside an app bundle).
+ * manager updates it, it has no updates (dev runs), or the user downloads the
+ * new version (a standalone binary; on macOS, any copy outside an app bundle).
  */
 export type UpdateMode =
   | "selfUpdate"
