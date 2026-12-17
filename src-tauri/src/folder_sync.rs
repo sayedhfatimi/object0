@@ -58,6 +58,48 @@ pub(crate) async fn wait_for_folder_sync_wake(control: &FolderSyncTaskControl, p
     }
 }
 
+/// Serializes record-file writes with clearing a rule's records.
+static FOLDER_SYNC_RECORDS_LOCK: Mutex<()> = Mutex::new(());
+
+/// Writes a pass's record unless its rule was stopped. Repointing a rule
+/// stops it (setting `cancel_flag`) and then clears its records under the
+/// same lock, so a write lands before the clear and is erased, or comes after
+/// and is skipped: a stopped pass can't leave a stale record behind. Returns
+/// whether it wrote.
+pub(crate) fn write_folder_sync_record_unless_stopped(
+    cancel_flag: &AtomicBool,
+    write: impl FnOnce() -> Result<(), String>,
+) -> Result<bool, String> {
+    let _guard = FOLDER_SYNC_RECORDS_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    if cancel_flag.load(Ordering::SeqCst) {
+        return Ok(false);
+    }
+    write().map(|()| true)
+}
+
+/// Clears a rule's records once it has been stopped; see
+/// [`write_folder_sync_record_unless_stopped`].
+pub(crate) fn clear_stopped_folder_sync_records(rule_id: &str) {
+    let _guard = FOLDER_SYNC_RECORDS_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    remove_folder_sync_file_records(rule_id);
+}
+
+/// Whether an edit points a rule at another folder, bucket or prefix. Its
+/// records then describe files that aren't there, so they are cleared and the
+/// next pass is a new rule's first pass, which never deletes anything.
+pub(crate) fn folder_sync_rule_repointed(
+    before: &FolderSyncRuleRecord,
+    after: &FolderSyncRuleRecord,
+) -> bool {
+    before.local_path != after.local_path
+        || before.bucket != after.bucket
+        || before.bucket_prefix != after.bucket_prefix
+}
+
 pub(crate) async fn run_folder_sync_once(
     app: &AppHandle,
     rule: &FolderSyncRuleRecord,
@@ -71,6 +113,10 @@ pub(crate) async fn run_folder_sync_once(
     let plan = generate_folder_sync_diff_for_rule(rule, &client, &known_records).await?;
     let held_back_note = held_back_message(&plan.held_back, &plan.unreadable);
     let diff = plan.diff;
+    // The rule may have been stopped (and repointed) while it was planning.
+    if control.cancel_flag.load(Ordering::SeqCst) {
+        return Err(JOB_CANCELLED.to_string());
+    }
     for conflict in &diff.conflicts {
         emit_folder_sync_conflict_event(app, &rule.id, conflict);
     }
@@ -200,7 +246,9 @@ pub(crate) async fn run_folder_sync_once(
                     remote_size: remote_meta.content_length().unwrap_or(0).max(0),
                     synced_at: now_iso(),
                 };
-                update_folder_sync_file_record(&rule.id, record)?;
+                write_folder_sync_record_unless_stopped(&control.cancel_flag, || {
+                    update_folder_sync_file_record(&rule.id, record)
+                })?;
                 bytes_transferred += transferred.max(0);
             }
             Err(err) => {
@@ -289,7 +337,9 @@ pub(crate) async fn run_folder_sync_once(
                     remote_size: entry.remote_size.unwrap_or(transferred.max(0)),
                     synced_at: now_iso(),
                 };
-                update_folder_sync_file_record(&rule.id, record)?;
+                write_folder_sync_record_unless_stopped(&control.cancel_flag, || {
+                    update_folder_sync_file_record(&rule.id, record)
+                })?;
                 bytes_transferred += transferred.max(0);
             }
             Err(err) => {
@@ -325,7 +375,9 @@ pub(crate) async fn run_folder_sync_once(
 
         let local_path = local_root.join(relative_path);
         let _ = fs::remove_file(&local_path);
-        let _ = remove_folder_sync_file_record(&rule.id, &entry.relative_path);
+        let _ = write_folder_sync_record_unless_stopped(&control.cancel_flag, || {
+            remove_folder_sync_file_record(&rule.id, &entry.relative_path)
+        });
 
         completed += 1;
         emit_progress(
@@ -354,7 +406,9 @@ pub(crate) async fn run_folder_sync_once(
         }
 
         for entry in &diff.delete_remote {
-            let _ = remove_folder_sync_file_record(&rule.id, &entry.relative_path);
+            let _ = write_folder_sync_record_unless_stopped(&control.cancel_flag, || {
+                remove_folder_sync_file_record(&rule.id, &entry.relative_path)
+            });
             completed += 1;
             emit_progress(
                 Some(entry.relative_path.clone()),
@@ -962,8 +1016,9 @@ pub(crate) fn local_root_problem(root: &Path) -> Option<String> {
 /// because it is missing, not a folder, unreadable or an empty mountpoint
 /// would turn every known file into "Local deleted" and delete the bucket's
 /// copies, so a rule that can delete remote files and has known records
-/// refuses instead, until the folder and its files are back. Emptying such a
-/// folder on purpose therefore needs the rule removed and added again. A new
+/// refuses instead while none of those files is there, until they are back.
+/// Replacing every synced file on purpose therefore needs the rule removed
+/// and added again. A new
 /// rule (no records) and a RemoteToLocal rule, which never deletes remote
 /// files, scan as before.
 pub(crate) fn scan_local_root_for_rule(
@@ -978,11 +1033,29 @@ pub(crate) fn scan_local_root_for_rule(
         }
     }
     let scan = scan_local_directory_reporting_gaps(&local_root, &rule.exclude_patterns);
-    if guarded && scan.files.is_empty() {
+    let finds_a_known_file = || {
+        let present: HashSet<&str> = scan
+            .files
+            .iter()
+            .map(|file| file.relative_path.as_str())
+            .collect();
+        known_records.iter().any(|known| {
+            present.contains(known.relative_path.as_str())
+                && !is_excluded_path(&known.relative_path, &rule.exclude_patterns)
+        })
+    };
+    // None of the synced files are here: an empty folder, an empty mountpoint,
+    // or one with only stray files in it. Planning would delete them all.
+    if guarded && !finds_a_known_file() {
         let unopened = scan.unreadable.iter().filter(|gap| !gap.is_empty()).count();
         return Err(match (scan.unreadable.is_empty(), unopened) {
-            (true, _) => format!(
+            (true, _) if scan.files.is_empty() => format!(
                 "Local folder is empty: {}. Sync resumes when files are back.",
+                local_root.display()
+            ),
+            (true, _) => format!(
+                "None of the files this rule has synced are in {}. \
+                 Sync resumes when they're back.",
                 local_root.display()
             ),
             (false, 0) => format!(
@@ -1817,5 +1890,123 @@ mod tests {
         assert!(!rule_has_guarded_records(&rule, &records));
         let r2l = self::rule(Path::new("/unused"), SyncDirection::RemoteToLocal);
         assert!(!rule_has_guarded_records(&r2l, &records));
+    }
+
+    #[test]
+    fn a_root_with_only_stray_files_plans_nothing() {
+        let root = TempRoot::new("stray");
+        fs::write(root.0.join("stray.txt"), b"x").unwrap();
+        let (records, _) = synced_pair();
+        for direction in SYNCING_DIRECTIONS {
+            let err = scan_local_root_for_rule(&rule(&root.0, direction), &records).unwrap_err();
+            assert_eq!(
+                err,
+                format!(
+                    "None of the files this rule has synced are in {}. \
+                     Sync resumes when they're back.",
+                    root.0.display()
+                )
+            );
+        }
+    }
+
+    #[test]
+    fn a_root_with_one_known_file_left_syncs_normally() {
+        let root = TempRoot::new("one-left");
+        fs::write(root.0.join("a.txt"), b"1").unwrap();
+        fs::write(root.0.join("new.txt"), b"333").unwrap();
+        let a = scan_local_directory(&root.0, &[])
+            .into_iter()
+            .find(|f| f.relative_path == "a.txt")
+            .unwrap();
+        let b = file("dir/b.txt", 2);
+        let records = vec![known("a.txt", &a), known("dir/b.txt", &b)];
+        let remotes = vec![remote("a.txt", 1), remote("dir/b.txt", 2)];
+        let rule = rule(&root.0, SyncDirection::Bidirectional);
+        let scan = scan_local_root_for_rule(&rule, &records).unwrap();
+        let plan = plan_folder_sync_diff(&rule, scan, remotes, &records);
+        assert_eq!(deleted_remotely(&plan), ["dir/b.txt"]);
+        let uploads: Vec<&str> = plan
+            .diff
+            .uploads
+            .iter()
+            .map(|entry| entry.relative_path.as_str())
+            .collect();
+        assert_eq!(uploads, ["new.txt"]);
+    }
+
+    #[test]
+    fn stray_files_with_only_excluded_records_are_fine() {
+        let root = TempRoot::new("stray-excluded");
+        fs::write(root.0.join("stray.bin"), b"x").unwrap();
+        let (records, _) = synced_pair();
+        let mut rule = rule(&root.0, SyncDirection::Bidirectional);
+        rule.exclude_patterns = vec!["*.txt".into()];
+        assert!(scan_local_root_for_rule(&rule, &records).is_ok());
+    }
+
+    #[test]
+    fn repointing_a_rule_is_a_change_of_folder_bucket_or_prefix() {
+        let base = rule(Path::new("/data/photos"), SyncDirection::Bidirectional);
+        let mut moved = base.clone();
+        moved.local_path = "/data/other".into();
+        let mut other_bucket = base.clone();
+        other_bucket.bucket = "elsewhere".into();
+        let mut other_prefix = base.clone();
+        other_prefix.bucket_prefix = "backup/".into();
+        for repointed in [&moved, &other_bucket, &other_prefix] {
+            assert!(folder_sync_rule_repointed(&base, repointed));
+        }
+
+        let mut direction = base.clone();
+        direction.direction = SyncDirection::LocalToRemote;
+        let mut excludes = base.clone();
+        excludes.exclude_patterns = vec!["*.tmp".into()];
+        let mut interval = base.clone();
+        interval.poll_interval_ms = 60_000;
+        let mut conflicts = base.clone();
+        conflicts.conflict_resolution = ConflictResolution::KeepBoth;
+        let mut disabled = base.clone();
+        disabled.enabled = false;
+        for same_place in [&base, &direction, &excludes, &interval, &conflicts, &disabled] {
+            assert!(!folder_sync_rule_repointed(&base, same_place));
+        }
+    }
+
+    #[test]
+    fn the_first_pass_after_a_repoint_plans_no_deletes() {
+        let root = TempRoot::new("repointed");
+        fs::write(root.0.join("here.txt"), b"1").unwrap();
+        // The new bucket has files the new folder lacks and vice versa.
+        let remotes = vec![remote("there.txt", 5)];
+        for direction in SYNCING_DIRECTIONS {
+            let rule = rule(&root.0, direction);
+            let scan = scan_local_root_for_rule(&rule, &[]).unwrap();
+            let plan = plan_folder_sync_diff(&rule, scan, remotes.clone(), &[]);
+            assert!(plan.diff.delete_remote.is_empty());
+            assert!(plan.diff.delete_local.is_empty());
+        }
+    }
+
+    #[test]
+    fn a_stopped_pass_writes_no_records() {
+        let cancel = AtomicBool::new(false);
+        let mut writes = 0;
+        assert_eq!(
+            write_folder_sync_record_unless_stopped(&cancel, || {
+                writes += 1;
+                Ok(())
+            }),
+            Ok(true)
+        );
+        cancel.store(true, Ordering::SeqCst);
+        assert_eq!(
+            write_folder_sync_record_unless_stopped(&cancel, || {
+                writes += 1;
+                Ok(())
+            }),
+            Ok(false)
+        );
+        assert_eq!(writes, 1);
     }
 }

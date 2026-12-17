@@ -1316,10 +1316,22 @@ pub(crate) async fn rpc_request(
                 }
                 let updated_rule = serde_json::from_value::<FolderSyncRuleRecord>(rule_value)
                     .map_err(|err| format!("Invalid folder sync update: {err}"))?;
+                let repointed = folder_sync_rule_repointed(rule, &updated_rule);
                 *rule = updated_rule.clone();
-                save_folder_sync_rules_records(&rules)?;
 
+                // Stop first: a pass that is still running sees its cancel flag
+                // before it acts or writes a record. A rule pointed at another
+                // folder, bucket or prefix then loses its records before it is
+                // saved and started, so its next pass is a first pass.
                 stop_folder_sync_rule(&app, &id);
+                if repointed {
+                    clear_stopped_folder_sync_records(&id);
+                }
+                if let Err(err) = save_folder_sync_rules_records(&rules) {
+                    // The stored rule is unchanged: run it again as it was.
+                    let _ = start_folder_sync_rule(&app, &id);
+                    return Err(err);
+                }
                 if updated_rule.enabled {
                     let _ = start_folder_sync_rule(&app, &id);
                 }
