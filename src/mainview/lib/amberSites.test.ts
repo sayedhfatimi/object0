@@ -28,7 +28,7 @@ function appSources(dir = ROOT): string[] {
 describe("amber in components", () => {
   it("is never drawn with an opacity modifier", () => {
     const offenders = appSources().filter((file) =>
-      /\btext-warning\/\d+/.test(readFileSync(file, "utf8")),
+      /\b(text|fill|stroke)-warning\/\d+/.test(readFileSync(file, "utf8")),
     );
     expect(offenders.map((f) => path.relative(ROOT, f))).toEqual([]);
   });
@@ -43,10 +43,36 @@ describe("amber in components", () => {
 
   it("doesn't dim an expired share row's amber icon and badge", () => {
     const src = read("components/share/ShareHistory.tsx");
-    const row = src.slice(
-      src.indexOf("<TableRow"),
-      src.indexOf(">", src.indexOf("<TableRow")),
-    );
-    expect(row).not.toContain("opacity-");
+    const start = src.indexOf("<TableRow");
+    const className = src
+      .slice(start)
+      .match(/className=(\{`[^`]*`\}|"[^"]*")/)?.[1];
+    expect(className).toBeDefined();
+    expect(className).not.toContain("opacity-");
+  });
+
+  // A ghost button's own hover (text-tertiary_hover) would turn an amber
+  // button neutral; v1.5.0's amber sync buttons stayed amber on hover.
+  // ShareHistory's Clear Expired turned neutral on hover in v1.5.0 too
+  // (shadcn's ghost hover won there), so it keeps doing so.
+  const NEUTRAL_ON_HOVER_IN_V150 = ["components/share/ShareHistory.tsx"];
+  it("keeps amber ghost buttons amber on hover", () => {
+    const offenders: string[] = [];
+    for (const file of appSources()) {
+      const src = readFileSync(file, "utf8");
+      for (const m of src.matchAll(/variant="ghost"/g)) {
+        const tail = src.slice(m.index, m.index + 400);
+        const cls = tail.match(/className=(\{`[^`]*`\}|"[^"]*")/)?.[1] ?? "";
+        if (
+          /(?<![:\w-])text-warning\b/.test(cls) &&
+          !cls.includes("hover:text-warning") &&
+          !NEUTRAL_ON_HOVER_IN_V150.includes(path.relative(ROOT, file))
+        ) {
+          const line = src.slice(0, m.index).split("\n").length;
+          offenders.push(`${path.relative(ROOT, file)}:${line}`);
+        }
+      }
+    }
+    expect(offenders).toEqual([]);
   });
 });

@@ -187,7 +187,7 @@ export function FolderSyncPanel() {
                 <Button
                   variant="ghost"
                   size="xs"
-                  className="h-5 min-h-5 gap-1 px-1.5 text-[10px] text-warning"
+                  className="h-5 min-h-5 gap-1 px-1.5 text-[10px] text-warning hover:text-warning"
                   onClick={() => clearConflicts()}
                   title="Clear conflict notifications"
                 >
@@ -273,7 +273,7 @@ export function FolderSyncPanel() {
                 <Button
                   variant="ghost"
                   size="xs"
-                  className="h-5 min-h-5 px-1.5 text-[10px] text-warning"
+                  className="h-5 min-h-5 px-1.5 text-[10px] text-warning hover:text-warning"
                   onClick={() => clearConflicts()}
                 >
                   Clear

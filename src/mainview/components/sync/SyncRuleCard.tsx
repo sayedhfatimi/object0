@@ -311,7 +311,7 @@ export function SyncRuleCard({
             <Button
               variant="ghost"
               size="xs"
-              className={`gap-1 px-2 text-warning ${
+              className={`gap-1 px-2 text-warning hover:text-warning ${
                 isCompact ? "h-5 min-h-5 text-[9px]" : "h-6 min-h-6 text-[10px]"
               }`}
               onClick={() => onClearConflicts(rule.id)}

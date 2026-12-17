@@ -789,13 +789,13 @@ export const AMBER_PAIRS: readonly AmberPair[] = [
   },
   {
     id: "amber-icon-grid-tile",
-    where: "Folder icon on a grid tile (ObjectGrid.tsx:123)",
+    where: "Folder icon on a grid tile (ObjectGrid.tsx:121)",
     on: CARD_SOLID,
     kind: "icon",
   },
   {
     id: "amber-icon-grid-tile-selected",
-    where: "Folder icon on a selected grid tile (ObjectGrid.tsx:122)",
+    where: "Folder icon on a selected grid tile (ObjectGrid.tsx:120)",
     on: TILE_SELECTED,
     kind: "icon",
   },
@@ -859,6 +859,32 @@ export const AMBER_PAIRS: readonly AmberPair[] = [
       "Badges and the key icon on a 20% amber tint (FolderSyncPanel.tsx:152, SyncRuleCard.tsx:167, RecoveryKeyDisplay.tsx:61)",
     on: amberTint(0.2),
     kind: "icon",
+  },
+  {
+    id: "amber-on-tint-5",
+    where:
+      "Recent conflicts block on a 5% amber tint (FolderSyncPanel.tsx:267)",
+    on: amberTint(0.05),
+    kind: "icon",
+  },
+  {
+    id: "amber-on-tint-10-card92",
+    where:
+      "Recovery callout on a 10% amber tint in a 92% card (RecoveryFlow.tsx:113)",
+    on: { token: "--warning", alpha: 0.1, over: CARD },
+    kind: "icon",
+  },
+  {
+    id: "amber-on-tint-15-hovered-row",
+    where: "Expiry badge on a hovered share row (ShareHistory.tsx:176)",
+    on: { token: "--warning", alpha: 0.15, over: GHOST_HOVER_ON_CARD },
+    kind: "icon",
+  },
+  {
+    id: "amber-text-muted",
+    where: "Files-to-update count on a muted panel (SyncDialog.tsx:262)",
+    on: MUTED,
+    kind: "text",
   },
   {
     id: "amber-text-card",
