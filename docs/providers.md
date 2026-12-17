@@ -13,7 +13,7 @@ object0 speaks the S3 API, so it works with any service that does. A profile's p
 | DigitalOcean Spaces | `https://<region>.digitaloceanspaces.com` | `nyc3` | A Spaces key from DigitalOcean's API settings. |
 | MinIO | `http://localhost:9000` | `us-east-1` | The root user and password, or an access key. |
 | Google Cloud Storage | none | `us-central1` | An HMAC key and secret from Cloud Storage's interoperability settings. |
-| Backblaze B2 | `https://s3.<region>.backblazeb2.com` | `us-west-004` | An application key's `keyID` and `applicationKey`. |
+| Backblaze B2 | `https://s3.<region>.backblazeb2.com` | `us-west-004` | An application key's ID and the key itself (`applicationKey`). |
 | Custom S3-Compatible | none | `us-east-1` | Whatever your service issues. |
 
 Replace the placeholders in angle brackets with your own values: your Cloudflare account ID for R2, and your region for Spaces and Backblaze. For Backblaze the region must match the bucket's region.
@@ -37,7 +37,7 @@ If a self-hosted or less common service fails with a host or DNS error under ano
 A profile can name a default bucket. object0 uses it in two places only:
 
 - **Test Connection** checks that bucket first and, if the key can reach it, reports one bucket; if not, it falls back to listing all buckets.
-- When the key isn't allowed to list buckets, the profile's bucket list shows the default bucket instead of an error.
+- When listing buckets fails for any reason, the profile's bucket list shows the default bucket instead of an error. That includes a key that isn't allowed to list buckets, but also a wrong endpoint, wrong keys or no network, so a broken profile can look fine until you open the bucket.
 
 That makes it what you want for a key scoped to a single bucket, such as an R2 token limited to one bucket. It doesn't open that bucket for you when you select the profile.
 

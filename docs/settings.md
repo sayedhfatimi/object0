@@ -13,6 +13,12 @@ This page lists every setting, its default and what it changes. Open settings wi
 | Transfers | Concurrent Jobs | 1, 2, 3, 5, 8, 10 | 3 | [Jobs](jobs.md#how-many-run-at-once) |
 | Vault | Stored Passphrase | status, and **Forget Stored Passphrase** | — | [Security model](security.md#the-os-keychain) |
 
+**Default View** is the same choice as the table and grid buttons in the toolbar: switching there changes it here too.
+
+With **Nord** or **One Dark Pro**, which have only a dark variant, object0 stays dark whatever **Theme** says: see [Appearance](appearance.md#colour-themes).
+
+**Persist Share History** off clears the history at once, and at every launch while it stays off. **Desktop Notifications** also need your system's permission, which object0 asks for the first time.
+
 **Stored Passphrase** shows whether a passphrase is saved in the OS keychain, or that the keychain isn't available. **Forget Stored Passphrase** removes it, so the next launch asks for the passphrase.
 
 ## Remembered without a setting

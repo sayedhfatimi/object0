@@ -4,9 +4,9 @@ This page covers finding your way around a bucket, and everything that moves fil
 
 ## Around the window
 
-- **The sidebar** has three sections: **Favorites** (buckets you have pinned), **Profiles** (your saved connections; select one to make it active) and **Buckets** (the active profile's buckets). Collapse it to a strip of icons with its toggle or `Ctrl+B`. Its footer shows how many profiles you have and the **Lock** action.
+- **The sidebar** lists **Profiles** (your saved connections; select one to make it active), the active profile's **Buckets**, and **Favorites** once you have pinned a bucket. Collapse it to a strip of icons with its toggle or `Ctrl+B`. Its footer shows how many profiles and buckets there are, and the **Lock** action.
 - **The top bar** shows where you are, as a path you can click back up, and buttons for the theme, share history, jobs, live folder sync, keyboard shortcuts and settings.
-- **The toolbar** above the file list holds the actions for the current bucket: upload, create a folder, download, sync, delete, a **More** menu, search, refresh, and the table or grid view.
+- **The toolbar** above the file list holds the actions for the current bucket: upload, new folder, download, sync, delete, a **More** menu, search, refresh, and the table or grid view.
 - **The status bar** at the bottom shows the active profile and bucket, how many items are listed and selected and their size, running jobs, live sync activity, and update notices.
 
 ## Buckets, tabs and favourites
@@ -19,36 +19,42 @@ Pin a bucket with its star to keep it under **Favorites**; select the star again
 
 S3 has no real folders: a "folder" is a shared prefix in object keys, such as `photos/2026/`. object0 shows prefixes as folders and lists one level at a time.
 
-- Open a folder by double-clicking it or selecting its name; go back up with the path in the top bar, or `Backspace` to return to the folder you came from.
-- The **table** view shows name, size and modified date; select a column heading to sort by it. The **grid** view shows the same items as tiles. **Default View** in [Settings](settings.md) picks which one new tabs use.
-- object0 loads one page of items at a time: 100 by default, or 25, 50 or 250 (**Page Size** in [Settings](settings.md)). When there are more, **Load More** at the bottom shows the next page in place of the current one.
+- Open a folder by double-clicking it or selecting its name; go back up with the path in the top bar, or, in the table view, `Backspace` to return to the folder you came from.
+- The **table** view shows name, size and modified date; select a column heading to sort the files by it (folders stay first). The **grid** view shows the same items as tiles. Table or grid is one choice for the whole app: the toolbar buttons, **Default View** in [Settings](settings.md) and the command palette all change it, for every tab at once.
+- object0 loads one page of items at a time: 100 by default, or 25, 50 or 250 (**Page Size** in [Settings](settings.md)). When there are more, **Load More** at the bottom shows the next page in place of the current one. On a page that holds only folders, **Load More** does nothing.
+
+Whenever a job finishes, the list reloads from its first page and the selection is cleared.
 
 ## Searching
 
-`Ctrl+F`, or the search button in the toolbar, opens a search over the items currently listed (the page you are on, not the whole bucket). Choose a folder to open it, or a file to open its details. **Filter current view by "…"** keeps only matching items in the list; a chip in the toolbar shows the filter, and selecting it clears the filter.
+`Ctrl+F`, or the search button in the toolbar, opens a search over the items currently listed (the page you are on, not the whole bucket). Choose a folder to open it, or a file to open its details. **Filter current view by "…"** keeps only matching items in the list; a chip in the toolbar shows the filter, and selecting it clears the filter. The filter stays on as you move between folders of the same bucket.
 
 ## Selecting
 
-Select items with their checkboxes, or from the keyboard: arrow keys move, `Space` selects, `Ctrl+A` selects everything listed, and `Esc` clears the selection. See [Keyboard shortcuts](keyboard-shortcuts.md).
+In the table view, select items with their checkboxes, or from the keyboard: arrow keys move, `Space` selects, `Ctrl+A` selects everything, and `Esc` clears the selection. In the grid view, click a tile to select or deselect it. See [Keyboard shortcuts](keyboard-shortcuts.md).
+
+`Ctrl+A` and the table's select-all checkbox select every item on the page, including items hidden by a filter, so a delete that follows removes those too. Clear the filter first if that isn't what you want.
 
 Right-clicking an item, or `Shift+F10` on the focused row, opens its menu: **Details** and **Share** (files only), **Download**, **Rename**, **Copy to Bucket**, **Move to Bucket**, **Copy Key** and **Delete**.
 
 ## Uploading
 
 - **Upload** picks one or more files and uploads them into the current folder.
-- **Upload Folder** (in the **More** menu) picks a folder and uploads everything in it, keeping its structure under a folder of the same name. An empty folder isn't uploaded.
+- **Upload Folder** (in the **More** menu) picks a folder and uploads every file in it, keeping its structure under a folder of the same name. Symbolic links are skipped, and an empty folder gives an error.
 
 Each file becomes a job in the [jobs panel](jobs.md). Files larger than 5 MiB go up in 8 MiB parts (multipart upload). An object with the same key in the bucket is replaced without asking.
 
 object0 doesn't set a content type on the files it uploads, so the provider stores its default type; see [Sharing](sharing.md#what-the-recipient-sees) for what that means for links.
 
-Dragging files from your file manager onto the file list doesn't upload them in this version: object0 can't read the dropped files' locations. Use **Upload** or **Upload Folder**.
+Dragging files from your file manager onto the file list doesn't upload them in this version, even though the list invites you to: object0 can't read the dropped files' locations. Use **Upload** or **Upload Folder**.
 
 ## Downloading
 
-- **A file** downloads to the `Downloads` folder in your home folder, under its own name. A file of that name already there is replaced.
+- **A file** downloads to the `Downloads` folder in your home folder, under its own name. A file of that name already there is replaced. On Windows this depends on a `HOME` environment variable, which Windows doesn't usually set; without it the file doesn't reach your Downloads folder, so download through **Download as Archive** instead, which asks where to save.
 - **A folder** asks where to save it, then downloads everything under it into a folder of the same name there, one job per file. Keys that would land outside that folder (such as ones containing `..`) are skipped.
-- **Download as Archive** (in the **More** menu) packs the selected files and folders into one `.tar.gz` and asks where to save it. It is named after the current folder, or `<bucket>-export.tar.gz` at the top of a bucket.
+- **Download as Archive** (in the **More** menu) packs the selected files and folders into one `.tar.gz` and asks where to save it. It is named after the current folder, or `<bucket>-export.tar.gz` at the top of a bucket. Files in the archive carry no modification dates.
+
+A failed or cancelled download removes its partial file.
 
 ## Details and keys
 
@@ -56,17 +62,21 @@ Dragging files from your file manager onto the file list doesn't upload them in 
 
 ## Creating folders
 
-**Create Folder** makes an empty folder in the current location, by writing a zero-byte object whose key ends in `/`. A folder also appears on its own as soon as any file has a key under it.
+**New Folder** makes an empty folder in the current location, by uploading a zero-byte object whose key ends in `/`; it shows in the jobs panel like any upload. A folder also appears on its own as soon as any file has a key under it.
 
 ## Renaming
 
-Rename a file with `F2` or by double-clicking its name in the table, with **Rename** in its menu, or from the grid view's rename dialog. S3 can't rename in place: object0 copies the object to the new key, then deletes the old one.
+Rename a file with `F2` or by double-clicking its name in the table, with **Rename** in its menu, or from the grid view's rename dialog. S3 can't rename in place: object0 has the provider copy the object to the new key, then deletes the old one.
 
-Folders can't be renamed. In the table view, **Rename** on a folder does nothing. Avoid it in the grid view: there it moves only the folder's zero-byte marker object, to a file at the top of the bucket named what you typed, and leaves the folder's files where they are.
+- An object that already has the new name is replaced without asking.
+- A `/` in the new name moves the file into that folder.
+- Renaming isn't a job, so it shows no progress. Providers limit how large a file they will copy this way (5 GiB on Amazon S3), so a very large file may fail to rename.
+
+Folders can't be renamed: the grid view says so, and in the table view **Rename** on a folder shows nothing and leaves the table's keyboard keys unresponsive until you start a file rename or open another folder.
 
 ## Deleting
 
-**Delete** in the toolbar asks you to confirm, then waits 5 seconds before deleting, with an **Undo** button in the notice. Starting another delete in that time deletes the first selection straight away.
+**Delete** in the toolbar asks you to confirm, then waits 5 seconds before deleting, with an **Undo** button in the notice. Starting another delete in that time deletes the first selection straight away. Locking the vault in those 5 seconds cancels the delete.
 
 **Delete** in an item's right-click menu deletes at once, with no confirmation and no undo.
 
@@ -76,16 +86,17 @@ Deleted objects are gone unless the bucket has versioning turned on at the provi
 
 ## Copying and moving between buckets
 
-**Copy to Bucket** and **Move to Bucket** (in an item's menu) open the transfer dialog; for several selected items, use **Transfer** in the **More** menu or **Transfer Selected** in the [command palette](keyboard-shortcuts.md#the-command-palette). Choose:
+**Copy to Bucket** and **Move to Bucket**, in an item's menu, open the transfer dialog for that item. **Transfer**, in the **More** menu, and **Transfer Selected**, in the [command palette](keyboard-shortcuts.md#the-command-palette), open it for the whole selection, as a copy. The dialog's mode can't be changed once it is open, so there is no way to move several items at once in this version; move them one at a time.
 
-1. **Copy** or **Move**.
-2. The destination profile, which can be a different provider.
-3. The destination bucket.
-4. Optionally a destination path, such as `backups/2026/`.
+Choose:
+
+1. The destination profile, which can be a different provider.
+2. The destination bucket.
+3. Optionally a destination path. End it with `/`, such as `backups/2026/`: the path is put directly in front of each file's key, so `backups/2026` would turn `a.txt` into `backups/2026a.txt`.
 
 Each file keeps its key relative to the folder you are in, placed under the destination path. A selected folder is expanded to every file under it. Each file is one job.
 
-Within one profile, the provider copies the file itself. Between profiles, object0 downloads each file to a temporary file on your computer and uploads it from there, so the data passes through your machine.
+Within one profile, the provider copies the file itself, keeping its content type and metadata; if that fails, object0 falls back to the slower route below. Between profiles, object0 downloads each file to a temporary file on your computer and uploads it from there, so the data passes through your machine, and the copy loses its content type and metadata.
 
 **Move** copies each file, then deletes the original once that file's copy has succeeded.
 
