@@ -97,14 +97,14 @@ Empty folders aren't synced in either direction.
 
 ### Safeguards
 
-A rule that has synced files before checks both sides before every pass, so that a folder or bucket that only looks empty can't make it delete everything it synced. When a check fails, the rule runs no pass and deletes nothing. Its card shows an error with the reason, and the rule keeps running and checks again at its next pass, syncing as before once the cause is gone; you don't need to do anything. The error stays on the card until you restart object0 (see [Status](#status)).
+A rule that has synced files before checks, before every pass, each side it could delete from, so that a folder or bucket that only looks empty can't make it delete everything it synced. When a check fails, the rule runs no pass and deletes nothing. Its card shows an error with the reason, and the rule keeps running and checks again at its next pass, syncing as before once the cause is gone; you don't need to do anything. The error stays on the card until you restart object0 (see [Status](#status)).
 
 | What the rule finds | Rules it applies to | What happens |
 |---|---|---|
 | The local folder is missing (on a drive that isn't mounted, say, or moved), isn't a folder, or can't be read | Bidirectional, upload only | No pass runs. The error says which: "Local folder is missing: *path*. Sync resumes when it's back.", "Local folder is not a folder: …" or "Local folder can't be read: …" |
 | The local folder is empty, or holds none of the files the rule synced (an empty mountpoint, even with a stray file in it) | Bidirectional, upload only | No pass runs: "Local folder is empty: *path*. Sync resumes when files are back." or "None of the files this rule has synced are in *path*. Sync resumes when they're back." |
-| The bucket, under the rule's prefix, holds none of the files the rule synced: it was emptied, its files were moved out of the prefix, or the profile now points at another account or endpoint | Bidirectional, download only | No pass runs: "None of the files this rule has synced are in *bucket*/*prefix*. Sync resumes when they're back." |
-| The bucket can't be listed | All | No pass runs: "Couldn't list *bucket*/*prefix*: *error*. Sync resumes when it can be listed." |
+| The bucket, under the rule's prefix, holds none of the files the rule synced: it was emptied, its files were moved out of the prefix, or the profile now points at another account or endpoint | Bidirectional, download only | No pass runs: "None of the files this rule has synced are in *bucket* (or *bucket*/*prefix*). Sync resumes when they're back." |
+| The bucket can't be listed | All | No pass runs, as in earlier versions: "Couldn't list *bucket* (or *bucket*/*prefix*): *error*. Sync resumes when it can be listed." |
 | Some folders inside the local folder can't be opened | Bidirectional, upload only | The rest syncs, but the bucket copies of files in those folders are kept: "Kept *N* files in the bucket because these local folders couldn't be read: …" |
 
 As long as at least one file the rule synced is still on each side, the rule syncs as described above, including deleting the other copy of files you deleted on purpose. A synced file the rule's exclude patterns now leave out doesn't count, and a new rule, which hasn't synced anything, has nothing to check and runs as before.
