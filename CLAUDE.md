@@ -1,8 +1,8 @@
 # object0 — Development Guidelines
 
 object0 is a FOSS desktop S3 bucket manager built with Tauri 2, Vite, React 19,
-Tailwind v4, and shadcn/ui (Base UI variant). The UI lives under `src/mainview/`;
-the Rust backend under `src-tauri/`.
+Tailwind v4, and Untitled UI React (react-aria-components). The UI lives under
+`src/mainview/`; the Rust backend under `src-tauri/`.
 
 ## Package Manager
 
@@ -13,7 +13,6 @@ bun install                # install deps
 bun add <pkg>              # runtime dep
 bun add -d <pkg>           # dev dep
 bun run <script>           # run a package.json script
-bunx shadcn@latest add <c> # add a shadcn primitive
 ```
 
 ## Quality Checks
@@ -22,12 +21,14 @@ Run before every commit:
 
 | Command | What it does |
 |---|---|
-| `bun run check` | Biome check (lint + format, no fix) |
+| `bun run check` | Biome check (lint + format, no fix), then Vitest |
 | `bun run lint` | Biome lint |
 | `bun run format` | Biome auto-fix (run instead of fighting Biome) |
+| `bun run test:web` | Vitest (webview: stores, theme, components) |
+| `bun run test:rust` | `cargo test` |
 | `bun run build` | `tsc && vite build` — typecheck + bundle |
 | `cd src-tauri && cargo check` | Rust typecheck |
-| `bun run check:all` | check + build + cargo check |
+| `bun run check:all` | check (Biome + Vitest) + build + cargo check + cargo test |
 
 Biome: 2-space indent.
 
@@ -85,9 +86,14 @@ Pushing a `v*` tag (`vX.Y.Z` or `vX.Y.Z-rc.N`) triggers
 
 - Failed CI runs and superseded tags stay as historical record — no force-push, no
   tag deletion.
-- UI: shadcn/ui primitives under `src/mainview/components/ui/`; add new ones with
-  `bunx shadcn@latest add <name>`. Icons: lucide-react. Theming: class-based
-  (`.dark` on `<html>`), driven by `useThemeStore`.
+- UI: Untitled UI React (MIT), vendored under `src/mainview/components/{base,application,foundations,shared-assets}/`
+  (as FleetDeck vendors it). Adding a component means vendoring its source there from Untitled UI React,
+  not installing a package. App code imports object0's wrappers in `src/mainview/components/app/`
+  (Button, Overlay dialogs and slide-overs, Controls, Command (cmdk), Sidebar, …). Icons come from
+  `@untitledui/icons` through `src/mainview/lib/icons.ts`. Theming: FleetDeck's Valeon token bridge
+  (`src/mainview/styles/uui-theme.css`) and colour themes (`lib/colorThemes.ts`), with a System / Light /
+  Dark mode in `useThemeStore`; under the bridge `bg-primary` is a surface and `text-primary` body text,
+  so brand colour is `bg-brand-solid` / `text-fg-brand-primary`.
 
 ## External design memory (dev vault)
 
