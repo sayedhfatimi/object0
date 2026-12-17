@@ -1,14 +1,7 @@
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
+import { Button } from "@/components/app/Button";
+import { Checkbox } from "@/components/app/Controls";
+import { ModalDialog } from "@/components/app/Overlay";
 import { IconCheck, IconCopy, IconDownload, IconKey } from "@/lib/icons";
 
 interface RecoveryKeyDisplayProps {
@@ -45,83 +38,78 @@ export function RecoveryKeyDisplay({
   };
 
   return (
-    <Dialog open={true} onOpenChange={() => {}}>
-      <DialogContent showCloseButton={false}>
-        <DialogHeader>
-          <DialogTitle className="sr-only">Save Your Recovery Key</DialogTitle>
-        </DialogHeader>
-
-        <div className="space-y-4">
-          <div className="text-center">
-            <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-warning/20">
-              <IconKey className="size-6 text-warning" />
-            </div>
-            <h3 className="font-bold text-lg">Save Your Recovery Key</h3>
-            <p className="mt-1 text-muted-foreground text-sm">
-              This key is the only way to recover your vault if you forget your
-              passphrase. Store it somewhere safe — it won't be shown again.
-            </p>
+    <ModalDialog
+      open={true}
+      onClose={() => {}}
+      title="Save Your Recovery Key"
+      hideHeader
+      showCloseButton={false}
+      isDismissable={false}
+      footer={
+        <Button
+          type="button"
+          className="w-full"
+          disabled={!confirmed}
+          onClick={onDone}
+        >
+          I've saved my recovery key
+        </Button>
+      }
+    >
+      <div className="space-y-4">
+        <div className="text-center">
+          <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-warning/20">
+            <IconKey className="size-6 text-warning" />
           </div>
-
-          <div className="rounded-lg border border-border bg-background p-4">
-            <code className="block select-all text-center font-mono text-lg tracking-wider">
-              {recoveryKey}
-            </code>
-          </div>
-
-          <div className="flex gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="flex-1"
-              onClick={handleCopy}
-            >
-              {copied ? (
-                <IconCheck className="size-4 mr-1" />
-              ) : (
-                <IconCopy className="size-4 mr-1" />
-              )}
-              {copied ? "Copied!" : "Copy"}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="flex-1"
-              onClick={handleDownload}
-            >
-              <IconDownload className="size-4 mr-1" />
-              Download
-            </Button>
-          </div>
-
-          <div className="flex cursor-pointer items-center gap-3 rounded-lg border border-border p-3">
-            <Checkbox
-              id="recovery-confirmed"
-              checked={confirmed}
-              onCheckedChange={(v) => setConfirmed(!!v)}
-            />
-            <Label
-              htmlFor="recovery-confirmed"
-              className="text-sm font-normal cursor-pointer"
-            >
-              I've saved this recovery key in a safe place
-            </Label>
-          </div>
+          <h3 className="font-bold text-lg">Save Your Recovery Key</h3>
+          <p className="mt-1 text-muted-foreground text-sm">
+            This key is the only way to recover your vault if you forget your
+            passphrase. Store it somewhere safe — it won't be shown again.
+          </p>
         </div>
 
-        <DialogFooter>
+        <div className="rounded-lg border border-border bg-background p-4">
+          <code className="block select-all text-center font-mono text-lg tracking-wider">
+            {recoveryKey}
+          </code>
+        </div>
+
+        <div className="flex gap-2">
           <Button
             type="button"
-            className="w-full"
-            disabled={!confirmed}
-            onClick={onDone}
+            variant="outline"
+            size="sm"
+            className="flex-1"
+            onClick={handleCopy}
           >
-            I've saved my recovery key
+            {copied ? (
+              <IconCheck className="size-4 mr-1" />
+            ) : (
+              <IconCopy className="size-4 mr-1" />
+            )}
+            {copied ? "Copied!" : "Copy"}
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="flex-1"
+            onClick={handleDownload}
+          >
+            <IconDownload className="size-4 mr-1" />
+            Download
+          </Button>
+        </div>
+
+        <div className="flex cursor-pointer items-center gap-3 rounded-lg border border-border p-3">
+          <Checkbox
+            id="recovery-confirmed"
+            checked={confirmed}
+            onCheckedChange={setConfirmed}
+            label="I've saved this recovery key in a safe place"
+          />
+        </div>
+      </div>
+    </ModalDialog>
   );
 }
