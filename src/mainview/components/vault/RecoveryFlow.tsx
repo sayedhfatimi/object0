@@ -70,7 +70,7 @@ export function RecoveryFlow({ onBack }: RecoveryFlowProps) {
               alt="object0"
               className="mx-auto mb-3 hidden h-16 w-16 dark:block"
             />
-            <h1 className="font-bold text-3xl text-fg-brand-primary">
+            <h1 className="font-bold text-3xl text-fg-brand-primary dark:text-fg-primary">
               object0
             </h1>
             <p className="mt-2 text-muted-foreground text-sm">Vault Recovery</p>
