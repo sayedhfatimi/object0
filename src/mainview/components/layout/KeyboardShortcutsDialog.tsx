@@ -7,7 +7,7 @@ const SHORTCUTS: { combo: string; label: string }[] = [
   { combo: "Ctrl+K", label: "Command Palette" },
   { combo: "Ctrl+B", label: "Toggle Sidebar" },
   { combo: "Ctrl+J", label: "Toggle Job Panel" },
-  { combo: "Ctrl+\\", label: "Toggle Theme" },
+  { combo: "Ctrl+\\", label: "Cycle Theme (System, Light, Dark)" },
   { combo: "Ctrl+,", label: "Open Settings" },
   { combo: "↑ / ↓", label: "Navigate rows" },
   { combo: "Space", label: "Toggle selection" },

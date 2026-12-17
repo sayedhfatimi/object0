@@ -74,6 +74,7 @@ export {
   Lock01 as IconLock,
   LockUnlocked01 as IconLockOpen,
   Minus as IconWindowMinimize,
+  Monitor01 as IconMonitor,
   Moon01 as IconMoon,
   MusicNote01 as IconFileAudio,
   Package as IconBucket,

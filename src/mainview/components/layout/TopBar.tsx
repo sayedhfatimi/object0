@@ -8,8 +8,6 @@ import {
   IconFolderOpen,
   IconGear,
   IconListCheck,
-  IconMoon,
-  IconSun,
 } from "@/lib/icons";
 import { cn } from "@/lib/utils";
 import {
@@ -17,11 +15,10 @@ import {
   useFolderSyncStore,
   useJobStore,
   useProfileStore,
-  useResolvedTheme,
   useShareHistoryStore,
-  useThemeStore,
   useUIStore,
 } from "@/stores";
+import { ThemeModeGroup } from "../app/ThemeModeGroup";
 import { ObjectBreadcrumb } from "../objects/ObjectBreadcrumb";
 import { ObjectToolbar } from "../objects/ObjectToolbar";
 import { KeyboardShortcutsDialog } from "./KeyboardShortcutsDialog";
@@ -38,8 +35,6 @@ const TOPBAR_BADGE =
 export function TopBar() {
   const activeProfile = useProfileStore((s) => s.activeProfile);
   const bucket = useBucketStore((s) => s.selectedBucket);
-  const toggleTheme = useThemeStore((s) => s.toggle);
-  const theme = useResolvedTheme();
   const jobPanelOpen = useUIStore((s) => s.jobPanelOpen);
   const setJobPanelOpen = useUIStore((s) => s.setJobPanelOpen);
   const jobs = useJobStore((s) => s.jobs);
@@ -104,20 +99,9 @@ export function TopBar() {
             (the breadcrumb's own nav elements aren't drag targets). */}
         <div data-tauri-drag-region className="h-7 flex-1 self-stretch" />
 
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          className="no-drag"
-          onClick={toggleTheme}
-          title="Toggle Theme (Ctrl+\\)"
-          aria-label="Toggle theme"
-        >
-          {theme === "dark" ? (
-            <IconSun className="size-4" />
-          ) : (
-            <IconMoon className="size-4" />
-          )}
-        </Button>
+        <div className="no-drag">
+          <ThemeModeGroup compact />
+        </div>
 
         <div className="no-drag relative">
           <Button
