@@ -36,27 +36,11 @@ jobs:
           fi
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
-      - name: Resolve previous version tag
-        id: previous_tag
+      - name: Use the changelog section as release notes
         shell: bash
         run: |
-          CURRENT="${{ steps.tag.outputs.tag }}"
-          PREVIOUS="$(git tag --sort=-v:refname | grep '^v' | grep -Fxv "$CURRENT" | head -n 1 || true)"
-          echo "tag=$PREVIOUS" >> "$GITHUB_OUTPUT"
-
-      - name: Generate changelog from Conventional Commits
-        shell: bash
-        run: |
-          if [ -n "${{ steps.previous_tag.outputs.tag }}" ]; then
-            node ./scripts/release/generate-conventional-notes.mjs \
-              --current-tag "${{ steps.tag.outputs.tag }}" \
-              --previous-tag "${{ steps.previous_tag.outputs.tag }}" \
-              --output RELEASE_NOTES.md
-          else
-            node ./scripts/release/generate-conventional-notes.mjs \
-              --current-tag "${{ steps.tag.outputs.tag }}" \
-              --output RELEASE_NOTES.md
-          fi
+          TAG="${{ steps.tag.outputs.tag }}"
+          node ./scripts/release/changelog-section.mjs --version "${TAG#v}" --output RELEASE_NOTES.md
 
       - name: Create or update GitHub release
         id: upsert_release

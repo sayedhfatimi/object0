@@ -27,6 +27,6 @@
       "@shared/*": ["./src/shared/*"]
     }
   },
-  "include": ["src"],
+  "include": ["src", "scripts"],
   "references": [{ "path": "./tsconfig.node.json" }]
 }
