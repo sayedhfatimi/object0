@@ -61,31 +61,79 @@ pub(crate) async fn wait_for_folder_sync_wake(control: &FolderSyncTaskControl, p
 /// Serializes record-file writes with clearing a rule's records.
 static FOLDER_SYNC_RECORDS_LOCK: Mutex<()> = Mutex::new(());
 
-/// Writes a pass's record unless its rule was stopped. Repointing a rule
-/// stops it (setting `cancel_flag`) and then clears its records under the
-/// same lock, so a write lands before the clear and is erased, or comes after
-/// and is skipped: a stopped pass can't leave a stale record behind. Returns
-/// whether it wrote.
-pub(crate) fn write_folder_sync_record_unless_stopped(
-    cancel_flag: &AtomicBool,
+/// Writes a pass's record unless its rule's records are being forgotten.
+/// Repointing a rule sets `forget_records` on its task and then clears its
+/// records under the same lock, so a write lands before the clear and is
+/// erased, or comes after and is skipped: a pass can't leave a stale record
+/// behind. Other edits leave records alone, so a pass still finishing keeps
+/// recording what it did. Returns whether it wrote.
+pub(crate) fn write_folder_sync_record_unless_forgotten(
+    forget_records: &AtomicBool,
     write: impl FnOnce() -> Result<(), String>,
 ) -> Result<bool, String> {
     let _guard = FOLDER_SYNC_RECORDS_LOCK
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
-    if cancel_flag.load(Ordering::SeqCst) {
+    if forget_records.load(Ordering::SeqCst) {
         return Ok(false);
     }
     write().map(|()| true)
 }
 
-/// Clears a rule's records once it has been stopped; see
-/// [`write_folder_sync_record_unless_stopped`].
-pub(crate) fn clear_stopped_folder_sync_records(rule_id: &str) {
+/// Clears records under the record lock; see
+/// [`write_folder_sync_record_unless_forgotten`].
+pub(crate) fn clear_folder_sync_records_with(
+    clear: impl FnOnce() -> Result<(), String>,
+) -> Result<(), String> {
     let _guard = FOLDER_SYNC_RECORDS_LOCK
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
-    remove_folder_sync_file_records(rule_id);
+    clear()
+}
+
+/// Stops a rule whose records no longer describe its folder or bucket, and
+/// clears them. Its running task writes no more records from here on.
+pub(crate) fn stop_folder_sync_rule_forgetting_records(
+    app: &AppHandle,
+    rule_id: &str,
+) -> Result<(), String> {
+    let control = {
+        let state = app.state::<AppState>();
+        let value = if let Ok(mut runtime) = lock_state(&state.folder_sync) {
+            runtime.tasks.remove(rule_id)
+        } else {
+            None
+        };
+        value
+    };
+    if let Some(control) = control {
+        control.forget_records.store(true, Ordering::SeqCst);
+        if let Ok(mut watcher) = control.watcher.lock() {
+            *watcher = None;
+        }
+        control.cancel_flag.store(true, Ordering::SeqCst);
+        wake_folder_sync_control(&control);
+    }
+    clear_folder_sync_records_with(|| remove_folder_sync_file_records(rule_id))
+}
+
+/// Lets an ending task release its rule: removes the rule's entry if it is
+/// the task's own, and says whether the task may finish up (set the rule's
+/// final status). A rule restarted by an edit already has a new task, whose
+/// entry and status the old one must leave alone.
+pub(crate) fn remove_folder_sync_task_if_current(
+    tasks: &mut HashMap<String, FolderSyncTaskControl>,
+    rule_id: &str,
+    control: &FolderSyncTaskControl,
+) -> bool {
+    match tasks.get(rule_id) {
+        Some(entry) if !Arc::ptr_eq(&entry.cancel_flag, &control.cancel_flag) => false,
+        Some(_) => {
+            tasks.remove(rule_id);
+            true
+        }
+        None => true,
+    }
 }
 
 /// Whether an edit points a rule at another folder, bucket or prefix. Its
@@ -246,7 +294,7 @@ pub(crate) async fn run_folder_sync_once(
                     remote_size: remote_meta.content_length().unwrap_or(0).max(0),
                     synced_at: now_iso(),
                 };
-                write_folder_sync_record_unless_stopped(&control.cancel_flag, || {
+                write_folder_sync_record_unless_forgotten(&control.forget_records, || {
                     update_folder_sync_file_record(&rule.id, record)
                 })?;
                 bytes_transferred += transferred.max(0);
@@ -337,7 +385,7 @@ pub(crate) async fn run_folder_sync_once(
                     remote_size: entry.remote_size.unwrap_or(transferred.max(0)),
                     synced_at: now_iso(),
                 };
-                write_folder_sync_record_unless_stopped(&control.cancel_flag, || {
+                write_folder_sync_record_unless_forgotten(&control.forget_records, || {
                     update_folder_sync_file_record(&rule.id, record)
                 })?;
                 bytes_transferred += transferred.max(0);
@@ -375,7 +423,7 @@ pub(crate) async fn run_folder_sync_once(
 
         let local_path = local_root.join(relative_path);
         let _ = fs::remove_file(&local_path);
-        let _ = write_folder_sync_record_unless_stopped(&control.cancel_flag, || {
+        let _ = write_folder_sync_record_unless_forgotten(&control.forget_records, || {
             remove_folder_sync_file_record(&rule.id, &entry.relative_path)
         });
 
@@ -406,7 +454,7 @@ pub(crate) async fn run_folder_sync_once(
         }
 
         for entry in &diff.delete_remote {
-            let _ = write_folder_sync_record_unless_stopped(&control.cancel_flag, || {
+            let _ = write_folder_sync_record_unless_forgotten(&control.forget_records, || {
                 remove_folder_sync_file_record(&rule.id, &entry.relative_path)
             });
             completed += 1;
@@ -612,6 +660,7 @@ pub(crate) fn start_folder_sync_rule(app: &AppHandle, rule_id: &str) -> Result<(
     let control = FolderSyncTaskControl {
         cancel_flag: Arc::new(AtomicBool::new(false)),
         pause_flag: Arc::new(AtomicBool::new(false)),
+        forget_records: Arc::new(AtomicBool::new(false)),
         wake_tx: Arc::new(Mutex::new(None)),
         watcher: Arc::new(Mutex::new(None)),
     };
@@ -743,8 +792,14 @@ pub(crate) fn start_folder_sync_rule(app: &AppHandle, rule_id: &str) -> Result<(
         }
 
         let state = app_handle.state::<AppState>();
-        if let Ok(mut runtime) = lock_state(&state.folder_sync) {
-            runtime.tasks.remove(&rule_id);
+        let finish_up = match lock_state(&state.folder_sync) {
+            Ok(mut runtime) => {
+                remove_folder_sync_task_if_current(&mut runtime.tasks, &rule_id, &control)
+            }
+            Err(_) => true,
+        };
+        if !finish_up {
+            return;
         }
 
         if get_folder_sync_rule(&rule_id).is_ok() {
@@ -1974,7 +2029,7 @@ mod tests {
     }
 
     #[test]
-    fn the_first_pass_after_a_repoint_plans_no_deletes() {
+    fn a_first_pass_without_records_plans_no_deletes() {
         let root = TempRoot::new("repointed");
         fs::write(root.0.join("here.txt"), b"1").unwrap();
         // The new bucket has files the new folder lacks and vice versa.
@@ -1989,24 +2044,83 @@ mod tests {
     }
 
     #[test]
-    fn a_stopped_pass_writes_no_records() {
-        let cancel = AtomicBool::new(false);
+    fn a_pass_whose_records_are_forgotten_writes_none() {
+        let forget = AtomicBool::new(false);
         let mut writes = 0;
         assert_eq!(
-            write_folder_sync_record_unless_stopped(&cancel, || {
+            write_folder_sync_record_unless_forgotten(&forget, || {
                 writes += 1;
                 Ok(())
             }),
             Ok(true)
         );
-        cancel.store(true, Ordering::SeqCst);
+        forget.store(true, Ordering::SeqCst);
         assert_eq!(
-            write_folder_sync_record_unless_stopped(&cancel, || {
+            write_folder_sync_record_unless_forgotten(&forget, || {
                 writes += 1;
                 Ok(())
             }),
             Ok(false)
         );
         assert_eq!(writes, 1);
+    }
+
+    #[test]
+    fn no_record_survives_a_clear_racing_a_writer() {
+        use std::sync::Arc;
+        for _ in 0..50 {
+            let forget = Arc::new(AtomicBool::new(false));
+            let store = Arc::new(std::sync::Mutex::new(Vec::<u32>::new()));
+            let writer = {
+                let forget = forget.clone();
+                let store = store.clone();
+                std::thread::spawn(move || {
+                    for i in 0..200 {
+                        let _ = write_folder_sync_record_unless_forgotten(&forget, || {
+                            store.lock().unwrap().push(i);
+                            Ok(())
+                        });
+                    }
+                })
+            };
+            std::thread::yield_now();
+            forget.store(true, Ordering::SeqCst);
+            clear_folder_sync_records_with(|| {
+                store.lock().unwrap().clear();
+                Ok(())
+            })
+            .unwrap();
+            writer.join().unwrap();
+            assert!(store.lock().unwrap().is_empty());
+        }
+    }
+
+    #[test]
+    fn a_failed_clear_is_reported() {
+        assert_eq!(
+            clear_folder_sync_records_with(|| Err("disk full".into())),
+            Err("disk full".to_string())
+        );
+    }
+
+    #[test]
+    fn an_old_task_only_removes_its_own_entry() {
+        let control = || FolderSyncTaskControl {
+            cancel_flag: Arc::new(AtomicBool::new(false)),
+            pause_flag: Arc::new(AtomicBool::new(false)),
+            forget_records: Arc::new(AtomicBool::new(false)),
+            wake_tx: Arc::new(Mutex::new(None)),
+            watcher: Arc::new(Mutex::new(None)),
+        };
+        let old = control();
+        let new = control();
+        let mut tasks = HashMap::new();
+        tasks.insert("rule".to_string(), new.clone());
+        assert!(!remove_folder_sync_task_if_current(&mut tasks, "rule", &old));
+        assert!(tasks.contains_key("rule"));
+        assert!(remove_folder_sync_task_if_current(&mut tasks, "rule", &new));
+        assert!(tasks.is_empty());
+        // Stopped normally: the entry is already gone, and the task finishes up.
+        assert!(remove_folder_sync_task_if_current(&mut tasks, "rule", &old));
     }
 }

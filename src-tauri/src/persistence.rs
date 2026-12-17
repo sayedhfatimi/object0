@@ -81,9 +81,12 @@ pub(crate) fn save_folder_sync_rules_to_disk(rules: &[Value]) -> Result<(), Stri
     write_atomic(&path, payload.as_bytes())
 }
 
-pub(crate) fn remove_folder_sync_file_records(rule_id: &str) {
-    if let Ok(path) = folder_sync_records_path(rule_id) {
-        let _ = fs::remove_file(path);
+pub(crate) fn remove_folder_sync_file_records(rule_id: &str) -> Result<(), String> {
+    let path = folder_sync_records_path(rule_id)?;
+    match fs::remove_file(&path) {
+        Ok(()) => Ok(()),
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(err) => Err(format!("Failed to clear {}: {err}", path.display())),
     }
 }
 

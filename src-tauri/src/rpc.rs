@@ -1315,12 +1315,17 @@ pub(crate) async fn rpc_request(
                 *rule = updated_rule.clone();
 
                 // Stop first: a pass that is still running sees its cancel flag
-                // before it acts or writes a record. A rule pointed at another
-                // folder, bucket or prefix then loses its records before it is
+                // before it acts. A rule pointed at another folder, bucket or
+                // prefix also stops writing records and loses them before it is
                 // saved and started, so its next pass is a first pass.
-                stop_folder_sync_rule(&app, &id);
                 if repointed {
-                    clear_stopped_folder_sync_records(&id);
+                    if let Err(err) = stop_folder_sync_rule_forgetting_records(&app, &id) {
+                        // The stored rule is unchanged: run it again as it was.
+                        let _ = start_folder_sync_rule(&app, &id);
+                        return Err(format!("Couldn't forget the rule's synced files: {err}"));
+                    }
+                } else {
+                    stop_folder_sync_rule(&app, &id);
                 }
                 if let Err(err) = save_folder_sync_rules_records(&rules) {
                     // The stored rule is unchanged: run it again as it was.
@@ -1348,7 +1353,7 @@ pub(crate) async fn rpc_request(
 
             stop_folder_sync_rule(&app, &input.id);
             save_folder_sync_rules_records(&rules)?;
-            remove_folder_sync_file_records(&input.id);
+            let _ = remove_folder_sync_file_records(&input.id);
 
             let state = app.state::<AppState>();
             if let Ok(mut runtime) = lock_state(&state.folder_sync) {
