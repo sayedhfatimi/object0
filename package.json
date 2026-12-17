@@ -11,9 +11,10 @@
     "build": "tsc && vite build",
     "build:app": "bun run tauri build",
     "preview": "vite preview",
-    "check": "biome check .",
-    "test": "cd src-tauri && cargo test",
-    "check:all": "bun run check && bun run build && cd src-tauri && cargo check && cargo test",
+    "check": "biome check . && bun run test:web",
+    "test:web": "vitest run",
+    "test:rust": "cd src-tauri && cargo test",
+    "check:all": "bun run check && bun run build && (cd src-tauri && cargo check) && bun run test:rust",
     "lint": "biome lint .",
     "format": "biome format --write .",
     "release:sync-version": "node ./scripts/release/sync-version.mjs",
@@ -43,12 +44,15 @@
     "@biomejs/biome": "^2.5.0",
     "@tailwindcss/vite": "^4.3.1",
     "@tauri-apps/cli": "^2.11.3",
+    "@types/node": "26.6.12",
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^5.2.0",
+    "happy-dom": "21.0.4",
     "shadcn": "^4.11.0",
     "tailwindcss": "^4.3.1",
     "typescript": "~5.9.3",
-    "vite": "^7.3.5"
+    "vite": "^7.3.5",
+    "vitest": "5.1.2"
   }
 }
