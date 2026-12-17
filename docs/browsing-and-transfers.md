@@ -50,11 +50,21 @@ Dragging files from your file manager onto the file list doesn't upload them in 
 
 ## Downloading
 
-- **A file** downloads to the `Downloads` folder in your home folder, under its own name. A file of that name already there is replaced. On Windows this depends on a `HOME` environment variable, which Windows doesn't usually set; without it the file doesn't reach your Downloads folder, so download through **Download as Archive** instead, which asks where to save.
-- **A folder** asks where to save it, then downloads everything under it into a folder of the same name there, one job per file. Keys that would land outside that folder (such as ones containing `..`) are skipped.
-- **Download as Archive** (in the **More** menu) packs the selected files and folders into one `.tar.gz` and asks where to save it. It is named after the current folder, or `<bucket>-export.tar.gz` at the top of a bucket. Files in the archive are all dated 1 January 1970.
+- **A file** downloads to the `Downloads` folder in your home folder, which is created if it is missing. A file of the same name already there is replaced. object0 finds your home folder from the `HOME` environment variable, or from `USERPROFILE` when `HOME` isn't set, as is usual on Windows; a variable that is blank or isn't a full path is skipped. If neither gives a full path, the download fails with "Couldn't find your Downloads folder: neither HOME nor USERPROFILE is set to a full path".
+- **A folder** asks where to save it, then downloads everything under it into a folder of the same name there, one job per file. Files whose path inside the folder would lead out of it (a key with a `..` segment, or with a backslash) are skipped, and so are empty-folder markers; if nothing is left, object0 says "Folder is empty". Cancelling the folder picker skips that folder only: with several folders selected, the others still download.
+- **Download as Archive** (in the **More** menu) packs the selected files and folders into one `.tar.gz` and asks where to save it. It is named after the current folder, or `<bucket>-export.tar.gz` at the top of a bucket. Files in the archive are all dated 1 January 1970. If an archive can't be started, its message reads only "Archive failed: Unknown error" in this version, and the same message appears when you cancel the save dialog.
 
 A cancelled download removes its partial file; one that fails partway leaves it behind. A failed or cancelled archive removes its partial file.
+
+### File names
+
+A download is named after the last part of its key, after the last `/` or `\` (trailing ones are ignored). A folder download names its folder, and each folder and file inside it, the same way. Names are cleaned first, so a key can't choose where a file lands or give it a name your system can't hold:
+
+- Control characters become `_`. On Windows, so do `<`, `>`, `:`, `"`, `|`, `?` and `*`, and trailing dots and spaces are dropped.
+- A name left empty, or one that is `.` or `..`, becomes `download`.
+- On Windows, a name Windows reserves for a device gets a leading `_`: `CON`, `PRN`, `AUX`, `NUL`, `COM0` to `COM9`, `LPT0` to `LPT9` (including the forms with superscript digits), `CONIN$` and `CONOUT$`, in any case and with or without an extension. So `con.txt` is saved as `_con.txt`.
+
+Names your system accepts are kept as they are. For a single file, the toast shows the name it is saved under; the jobs panel does for every file. A download that can't start shows the reason.
 
 ## Details and keys
 

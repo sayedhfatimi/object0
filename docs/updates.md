@@ -10,7 +10,7 @@ What happens next depends on how this copy was installed.
 
 | How it was installed | What object0 does |
 |---|---|
-| macOS: the app installed on your startup disk, for example in Applications | Updates itself. |
+| macOS: the app installed on your startup disk, for example in Applications | Updates itself, from 2.0 on. A 1.x copy is never offered an update: see [Upgrading from 1.x on macOS](#upgrading-from-1x-on-macos). |
 | macOS: the app opened from its disk image or another disk under `/Volumes`, or run by macOS from a temporary read-only location (see below) | Tells you a new version exists, and to move object0 to Applications. |
 | macOS: the bare binary | Tells you a new version exists; you download it yourself. |
 | Windows installer (`.exe` or `.msi`) | Updates itself. |
@@ -18,6 +18,12 @@ What happens next depends on how this copy was installed.
 | Linux or Windows bare binary | Tells you a new version exists; you download it yourself. |
 | Linux `.deb` or `.rpm`, including `object0-bin` from the AUR | Tells you a new version exists; you install it as you installed this one. |
 | A development run (`bun run dev:app`), and a few copies object0 can't locate (see below) | Never checks. |
+
+## Upgrading from 1.x on macOS
+
+No 1.x copy of object0 on macOS is offered an update, the app included: the entry it looks for in the update manifest isn't there, so it shows no button and no notice. Move to 2.0 by hand, once: download the 2.0 `.dmg` from the [Releases page](https://github.com/sayedhfatimi/object0/releases) and drag object0 into Applications, replacing the old copy. A 1.x bare binary is replaced by the new bare binary in the same way.
+
+From then on, the app in Applications updates itself, starting with the first release after 2.0.0. A 2.0 copy that can't replace itself (the bare binary, or the app on its disk image) reads the same entry, so it tells you about each new version without downloading it.
 
 ## Copies that update themselves
 

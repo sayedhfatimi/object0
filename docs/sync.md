@@ -49,7 +49,7 @@ A live folder sync rule pairs a local folder with a bucket and an optional prefi
 | Poll interval | How often to look for changes in the bucket: 15 or 30 seconds, or 1, 5, 10 or 30 minutes. | 30 seconds |
 | Exclude patterns | Files to leave alone, one pattern per line. | `.DS_Store`, `Thumbs.db`, `.object0-tmp`, `desktop.ini` |
 
-Read [Cautions](#cautions) before pointing a rule at a folder or bucket that already holds files, and before editing a rule.
+Read [Safeguards](#safeguards) and [Cautions](#cautions) before pointing a rule at a folder or bucket that already holds files, and [Editing a rule](#editing-a-rule) before changing one.
 
 ### When it runs
 
@@ -57,7 +57,7 @@ Rules run while the vault is unlocked. Unlocking starts every enabled rule; lock
 
 Each rule syncs once when it starts, then again whenever a file in the local folder changes (object0 watches the folder, except for download-only rules) and at every poll interval for changes in the bucket. **Sync** on a rule's card runs it straight away, unless the rule is paused.
 
-When a rule starts, object0 creates its local folder if it is missing, except for download-only rules, whose folder appears with the first download.
+When a new rule starts, object0 creates its local folder if it is missing, except for download-only rules, whose folder appears with the first download. While a bidirectional or upload-only rule has records of synced files, a missing folder isn't created: the rule waits until it is back (see [Safeguards](#safeguards)).
 
 Closing the window while any rule is running hides object0 to the tray instead of quitting: see [Tray and window](tray-and-window.md).
 
@@ -95,10 +95,31 @@ Downloads are written to a temporary file named `<file>.object0-tmp` next to the
 
 Empty folders aren't synced in either direction.
 
+### Safeguards
+
+A rule that has synced files before checks both sides before every pass, so that a folder or bucket that only looks empty can't make it delete everything it synced. When a check fails, the rule runs no pass and deletes nothing. Its card shows an error with the reason, and the rule keeps running and checks again at its next pass, syncing as before once the cause is gone; you don't need to do anything. The error stays on the card until you restart object0 (see [Status](#status)).
+
+| What the rule finds | Rules it applies to | What happens |
+|---|---|---|
+| The local folder is missing (on a drive that isn't mounted, say, or moved), isn't a folder, or can't be read | Bidirectional, upload only | No pass runs. The error says which: "Local folder is missing: *path*. Sync resumes when it's back.", "Local folder is not a folder: …" or "Local folder can't be read: …" |
+| The local folder is empty, or holds none of the files the rule synced (an empty mountpoint, even with a stray file in it) | Bidirectional, upload only | No pass runs: "Local folder is empty: *path*. Sync resumes when files are back." or "None of the files this rule has synced are in *path*. Sync resumes when they're back." |
+| The bucket, under the rule's prefix, holds none of the files the rule synced: it was emptied, its files were moved out of the prefix, or the profile now points at another account or endpoint | Bidirectional, download only | No pass runs: "None of the files this rule has synced are in *bucket*/*prefix*. Sync resumes when they're back." |
+| The bucket can't be listed | All | No pass runs: "Couldn't list *bucket*/*prefix*: *error*. Sync resumes when it can be listed." |
+| Some folders inside the local folder can't be opened | Bidirectional, upload only | The rest syncs, but the bucket copies of files in those folders are kept: "Kept *N* files in the bucket because these local folders couldn't be read: …" |
+
+As long as at least one file the rule synced is still on each side, the rule syncs as described above, including deleting the other copy of files you deleted on purpose. A synced file the rule's exclude patterns now leave out doesn't count, and a new rule, which hasn't synced anything, has nothing to check and runs as before.
+
+An upload-only rule isn't held back by an emptied bucket: it uploads its files again. A download-only rule isn't held back by an emptied or missing local folder: it downloads them again, creating the folder. So if a download-only rule's folder is on a drive that isn't mounted, the files are downloaded to that path on your startup disk; pause the rule before unplugging the drive. Neither kind ever deletes on the side it only copies from.
+
+**Emptying a side on purpose.** The safeguards can't tell a folder or bucket you emptied from one that only looks empty, so the rule waits instead of emptying the other side, until one of its synced files is back. A bidirectional or download-only rule whose synced files were all deleted from the bucket doesn't upload your local copies again in the meantime. Delete the files on the other side yourself if you want them gone, then remove the rule and add it again: a new rule has no records, so its first pass copies files that are on one side only to the other, and deletes nothing.
+
+### Editing a rule
+
+Changing a rule's local folder, profile, bucket, prefix or direction makes it forget what it synced: its next pass is like a new rule's first pass, and deletes nothing. A deletion it hadn't synced yet when you saved is lost: the file stays on the other side, and is copied back if the rule's direction allows it. Other edits (exclude patterns, poll interval, conflict resolution, enabling or pausing) keep its records.
+
 ### Cautions
 
-- **Editing a rule keeps its records.** If you change an existing rule's local folder, bucket or prefix to a location without those files, the files it synced before count as deleted on that side, and are deleted on the other side (local or remote, depending on direction). To point a rule somewhere new, remove it and add a new rule instead.
-- **A missing local folder looks empty.** If the folder is on a drive that isn't mounted, or has been moved, a bidirectional or upload-only rule takes every synced file as deleted locally and deletes it from the bucket. Pause the rule before unplugging or moving its folder.
+- **The safeguards only look for whether any synced file is left.** A folder or bucket that has lost only some of the rule's files, such as a partial copy or a prefix holding only some of them, is synced as usual: the missing files count as deleted, and are handled as in [How it decides what to do](#how-it-decides-what-to-do). In a bidirectional rule they are deleted on the other side.
 - **A deletion wins over an edit.** A file deleted on one side and edited on the other is deleted, not treated as a conflict.
 
 ### Pausing and removing rules
